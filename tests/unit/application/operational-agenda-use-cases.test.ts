@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  assertOperationalTransitionTime,
   getOperationalAppointment,
+  hasAppointmentStarted,
   operationalDayRange,
   todayInBusinessTimezone,
   transitionOperationalAppointment,
@@ -16,6 +18,25 @@ describe("operational agenda use cases", () => {
     const range = operationalDayRange("2026-10-18", "America/Sao_Paulo");
     expect(range.startAt.toISOString()).toBe("2026-10-18T03:00:00.000Z");
     expect(range.endAt.getTime()).toBeGreaterThan(range.startAt.getTime());
+  });
+
+  it("uses the scheduled UTC instant at the exact temporal boundary", () => {
+    const start = new Date("2026-08-30T17:00:00Z");
+    expect(hasAppointmentStarted(start, new Date("2026-08-30T16:59:59.999Z"))).toBe(false);
+    expect(hasAppointmentStarted(start, new Date("2026-08-30T17:00:00.000Z"))).toBe(true);
+    expect(hasAppointmentStarted(start, new Date("2026-08-30T17:00:00.001Z"))).toBe(true);
+  });
+
+  it.each(["COMPLETED", "NO_SHOW"] as const)("rejects an early %s transition with a deterministic error", (status) => {
+    expect(() => assertOperationalTransitionTime(
+      status,
+      new Date("2026-08-30T17:00:00Z"),
+      new Date("2026-08-30T16:59:59.999Z"),
+    )).toThrow(expect.objectContaining({
+      code: "APPOINTMENT_STATUS_TOO_EARLY",
+      message: "Aguarde o início do horário para atualizar este atendimento.",
+      status: 409,
+    }));
   });
 
   it.each([

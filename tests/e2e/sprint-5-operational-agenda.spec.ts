@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe.serial("Sprint 5 operational agenda", () => {
-  test("admin creates a manual booking, opens details, completes it and finds the customer", async ({ page }) => {
+  test("admin creates a future booking, cannot close it early and finds customers while typing", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/admin/login");
     await page.getByLabel("E-mail").fill("admin@example.test");
@@ -39,18 +39,37 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await expect(page.getByRole("heading", { name: "Detalhes" })).toBeVisible();
     await expect(page.getByText("Cliente Operacional")).toBeVisible();
     await expect(page.getByText("Agenda administrativa")).toBeVisible();
+    await expect(page.getByText("(61) 99555-0123")).toBeVisible();
+    await expect(page.getByText("31/08/2026 · 16:00", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Chamar no WhatsApp" })).toHaveAttribute("href", "https://wa.me/5561995550123");
+    await expect(page.getByRole("button", { name: "Concluir" })).not.toBeVisible();
+    await expect(page.getByRole("button", { name: "Não compareceu" })).not.toBeVisible();
+    await expect(page.getByText("Conclusão e não comparecimento ficam disponíveis no horário de início.")).toBeVisible();
 
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Concluir" }).click();
-    await expect(page.getByText("Concluído", { exact: true })).toBeVisible();
+    const appointmentId = new URL(page.url()).pathname.split("/").at(-1)!;
+    const directAttempt = await page.evaluate(async (id) => {
+      const response = await fetch(`/api/admin/appointments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete", expectedVersion: 1 }),
+      });
+      return { status: response.status, body: await response.json() as { error?: { code?: string } } };
+    }, appointmentId);
+    expect(directAttempt).toEqual({ status: 409, body: { error: { code: "APPOINTMENT_STATUS_TOO_EARLY", message: "Aguarde o início do horário para atualizar este atendimento." } } });
 
     await page.getByRole("link", { name: "Clientes" }).click();
     await page.getByLabel("Buscar por nome ou WhatsApp").fill("Cliente Operacional");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await expect(page.getByRole("link", { name: /Cliente Operacional/ })).toBeVisible();
+    await page.getByLabel("Buscar por nome ou WhatsApp").fill("(61) 99555-0123");
+    await expect(page.getByRole("link", { name: /Cliente Operacional/ })).toBeVisible();
+    await page.getByLabel("Buscar por nome ou WhatsApp").fill("inexistente");
+    await expect(page.getByText("Nenhum cliente encontrado.")).toBeVisible();
+    await page.getByLabel("Buscar por nome ou WhatsApp").fill("");
+    await expect(page.getByRole("link", { name: /Cliente Operacional/ })).toBeVisible();
     await page.getByRole("link", { name: /Cliente Operacional/ }).click();
     await expect(page.getByRole("heading", { name: "Cliente Operacional" })).toBeVisible();
-    await expect(page.getByText(/Corte Sprint 5/)).toBeVisible();
+    await expect(page.getByText("(61) 99555-0123")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Corte Sprint 5 · 31/08/2026 · 16:00", exact: true })).toBeVisible();
   });
 
   test("admin routes reject unauthenticated access", async ({ browser }) => {

@@ -9,6 +9,7 @@ import type {
   OperationalAgendaRepository,
   OperationalAppointment,
 } from "@/application/agenda/operational-agenda-repository";
+import { assertOperationalTransitionTime } from "@/application/agenda/operational-agenda-use-cases";
 import type { BusinessScope } from "@/domain/business/business-scope";
 import { ApplicationError } from "@/shared/errors/application-error";
 
@@ -75,6 +76,7 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
       if (row.status !== "CONFIRMED" || row.version !== input.expectedVersion) {
         throw new ApplicationError("APPOINTMENT_TRANSITION_CONFLICT", "O agendamento mudou. Atualize a página.", 409);
       }
+      assertOperationalTransitionTime(input.toStatus, row.scheduled_start_at, input.occurredAt);
       const version = row.version + 1;
       await client.query(
         `update app_private.appointment set status=$3::text,version=$4,updated_at=$5::timestamptz,
@@ -108,6 +110,8 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
 
   async listCustomers(query: string): Promise<CustomerSummary[]> {
     const term = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    const digitQuery = query.replace(/\D/g, "");
+    const digitTerm = `%${digitQuery}%`;
     const result = await this.pool.query<{
       id: string; display_name: string; whatsapp_e164: string; appointment_id: string | null;
       service_name: string | null; scheduled_start_at: Date | null; status: AppointmentStatus | null;
@@ -118,8 +122,12 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
             from app_private.appointment a where a.business_id=c.business_id and a.customer_id=c.id
               and a.status='CONFIRMED' and a.scheduled_start_at >= clock_timestamp()
             order by a.scheduled_start_at limit 1) n on true
-         where c.business_id=$1 and (c.display_name ilike $2 escape '\\' or c.whatsapp_e164 ilike $2 escape '\\')
-         order by lower(c.display_name),c.created_at desc limit 100`, [this.scope.businessId, term]);
+         where c.business_id=$1 and (
+           c.display_name ilike $2 escape '\\'
+           or c.whatsapp_e164 ilike $2 escape '\\'
+           or ($3::text <> '' and regexp_replace(c.whatsapp_e164,'\\D','','g') ilike $4)
+         )
+         order by lower(c.display_name),c.created_at desc limit 100`, [this.scope.businessId, term, digitQuery, digitTerm]);
     return result.rows.map((row) => ({
       id: row.id, name: row.display_name, whatsapp: row.whatsapp_e164,
       nextAppointment: row.appointment_id && row.service_name && row.scheduled_start_at && row.status

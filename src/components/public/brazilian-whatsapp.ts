@@ -19,3 +19,23 @@ export function formatBrazilianWhatsapp(value: string): string {
     : digits;
   return national.length === 11 ? maskBrazilianWhatsappInput(national) : value;
 }
+
+export function formatBrazilianDateTime(value: Date | string, timeZone: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("day")}/${part("month")}/${part("year")} · ${part("hour")}:${part("minute")}`;
+}
+
+export function formatLocalDateTime(localDate: string, localTime: string): string {
+  const [year, month, day] = localDate.split("-");
+  return day && month && year ? `${day}/${month}/${year} · ${localTime.slice(0, 5)}` : `${localDate} · ${localTime.slice(0, 5)}`;
+}

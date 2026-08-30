@@ -50,6 +50,24 @@ export function findNextOperationalAppointment(
   ) ?? null;
 }
 
+export function hasAppointmentStarted(scheduledStartAt: Date, now = new Date()): boolean {
+  return now.getTime() >= scheduledStartAt.getTime();
+}
+
+export function assertOperationalTransitionTime(
+  toStatus: "COMPLETED" | "NO_SHOW" | "CANCELLED",
+  scheduledStartAt: Date,
+  now: Date,
+): void {
+  if (toStatus !== "CANCELLED" && !hasAppointmentStarted(scheduledStartAt, now)) {
+    throw new ApplicationError(
+      "APPOINTMENT_STATUS_TOO_EARLY",
+      "Aguarde o início do horário para atualizar este atendimento.",
+      409,
+    );
+  }
+}
+
 export async function getOperationalAppointment(repository: OperationalAgendaRepository, id: string) {
   const appointment = await repository.findAppointment(id);
   if (!appointment) throw new ApplicationError("APPOINTMENT_NOT_FOUND", "Agendamento não encontrado.", 404);
