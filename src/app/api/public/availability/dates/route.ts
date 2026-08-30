@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
+  const startedAt = performance.now();
   try {
     const url = new URL(request.url);
     const parsed = publicAvailabilityDatesQuerySchema.safeParse({
@@ -24,7 +25,10 @@ export async function GET(request: Request): Promise<Response> {
       await createPublicBookingContext(),
       parsed.data.serviceId,
     );
-    return privateDynamicJson({ availability });
+    return privateDynamicJson(
+      { availability },
+      { headers: { "Server-Timing": `availability-dates;dur=${(performance.now() - startedAt).toFixed(1)}` } },
+    );
   } catch (error) {
     return privateDynamicError(error);
   }

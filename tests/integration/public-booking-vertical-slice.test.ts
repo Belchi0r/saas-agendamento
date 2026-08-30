@@ -106,6 +106,90 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
     expect(persistence).not.toContain(rawToken);
   });
 
+  it("measures the database round-trips used to discover public dates", async () => {
+    const metrics = { queries: 0 };
+    const countedPool = {
+      async connect() {
+        const client = await runtimePool.connect();
+        return new Proxy(client, {
+          get(target, property) {
+            if (property === "query") {
+              return (...args: unknown[]) => {
+                metrics.queries += 1;
+                return Reflect.apply(target.query, target, args);
+              };
+            }
+            const value = Reflect.get(target, property, target) as unknown;
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      },
+    } as unknown as Pool;
+    const measuredRepository = new PostgresPublicBookingRepository(
+      countedPool,
+      businessScopeFromServer(BUSINESS, "public-singleton"),
+    );
+    const startedAt = performance.now();
+
+    const result = await listPublicBookingDateOptions(measuredRepository, SERVICE, NOW);
+
+    const elapsedMilliseconds = performance.now() - startedAt;
+    console.info(`Public date discovery: ${metrics.queries} queries in ${elapsedMilliseconds.toFixed(1)} ms`);
+    expect(result.dates.some((date) => date.status === "AVAILABLE")).toBe(true);
+    expect(metrics.queries).toBe(2);
+    expect(Number.isFinite(elapsedMilliseconds)).toBe(true);
+  });
+
+  it("keeps replacement windows and fresh occupancies in the aggregated date calendar", async () => {
+    const exception = await pool.query<{ id: string }>(
+      `insert into app_private.date_availability_exception (business_id,local_date,mode)
+       values ($1,'2026-09-01','REPLACE') returning id`,
+      [BUSINESS],
+    );
+    await pool.query(
+      `insert into app_private.exception_working_window
+        (date_exception_id,start_local_time,end_local_time)
+       values ($1,'10:00','11:00')`,
+      [exception.rows[0]?.id],
+    );
+
+    const beforeOccupancy = await listPublicBookingDateOptions(repository, SERVICE, NOW);
+    expect(beforeOccupancy.dates.find((date) => date.localDate === "2026-09-01")).toMatchObject({
+      status: "AVAILABLE",
+      firstAvailableLocalTime: "10:00",
+      availableSlotCount: 2,
+    });
+
+    const blockId = "40000000-0000-4000-8000-000000000010";
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query(
+        `insert into app_private.blocked_period
+          (id,business_id,start_at,end_at,timezone_snapshot)
+         values ($1,$2,'2026-09-01T13:00:00Z','2026-09-01T14:00:00Z','America/Sao_Paulo')`,
+        [blockId, BUSINESS],
+      );
+      await client.query(
+        `insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period)
+         values ($1,$2,tstzrange('2026-09-01T13:00:00Z','2026-09-01T14:00:00Z','[)'))`,
+        [BUSINESS, blockId],
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+    const afterOccupancy = await listPublicBookingDateOptions(repository, SERVICE, NOW);
+    expect(afterOccupancy.dates.find((date) => date.localDate === "2026-09-01")).toMatchObject({
+      status: "FULLY_BOOKED",
+      reason: "OCCUPIED",
+      availableSlotCount: 0,
+    });
+  });
+
   it("allows adjacent [) bookings and keeps WhatsApp non-unique", async () => {
     const a = await confirmPublicBooking(repository, command("09:00", "Pessoa A", "+5561999990000"), "idem-adjacent-a-0001", secrets, "http://localhost:3000", NOW);
     const b = await confirmPublicBooking(repository, command("09:45", "Pessoa B", "+5561999990000"), "idem-adjacent-b-0001", secrets, "http://localhost:3000", NOW);

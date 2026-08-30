@@ -13,14 +13,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function PublicServicesPage() {
-  let pageData: Awaited<ReturnType<typeof loadPublicServices>> | null = null;
-  const existingAppointment = await loadExistingAppointment();
-
-  try {
-    pageData = await loadPublicServices();
-  } catch {
-    pageData = null;
-  }
+  const [existingAppointment, pageData] = await Promise.all([
+    loadExistingAppointment(),
+    loadPublicServices().catch(() => null),
+  ]);
 
   if (!pageData) {
     return (

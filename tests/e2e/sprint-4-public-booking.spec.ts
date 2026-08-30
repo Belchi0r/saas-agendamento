@@ -68,7 +68,13 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       .toContainText("09:00–12:00");
 
     await page.goto("/");
+    const dateDiscoveryResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/public/availability/dates?"),
+    );
     await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
+    const dateDiscoveryTiming = (await dateDiscoveryResponse).headers()["server-timing"];
+    expect(dateDiscoveryTiming).toMatch(/^availability-dates;dur=\d+(?:\.\d)$/);
+    console.info(`Public availability dates: ${dateDiscoveryTiming}`);
     await page
       .getByRole("button", { name: "Escolher terça-feira, 1 de setembro" })
       .click();
