@@ -7,6 +7,8 @@ import {
   decryptBookingEnvelope,
   encryptBookingEnvelope,
   generateManagementToken,
+  managementHandleForCapability,
+  capabilityCookieName,
   secretHmac,
   serializeCapabilityCookie,
   signCapabilityCookie,
@@ -34,9 +36,15 @@ describe("booking capability cryptography", () => {
     expect(() => decryptBookingEnvelope(encrypted, key, "wrong-aad")).toThrow();
   });
 
-  it("scopes the short capability to the same site while allowing secure home reload recognition", () => {
-    expect(serializeCapabilityCookie("signed-capability")).toBe(
-      "booking_cap=signed-capability; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Strict",
+  it("isolates capabilities by opaque handle while retaining same-site cookie protections", () => {
+    const key = randomBytes(32);
+    const first = managementHandleForCapability({ tokenRef:"first",tokenVersion:1 }, key);
+    const second = managementHandleForCapability({ tokenRef:"second",tokenVersion:1 }, key);
+    expect(first).toHaveLength(24);
+    expect(second).not.toBe(first);
+    expect(capabilityCookieName(first)).toBe(`booking_cap_${first}`);
+    expect(serializeCapabilityCookie("signed-capability", first)).toBe(
+      `booking_cap_${first}=signed-capability; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Strict`,
     );
   });
 });

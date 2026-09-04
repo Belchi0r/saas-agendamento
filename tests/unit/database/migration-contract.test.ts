@@ -100,9 +100,8 @@ describe("official migration contract", () => {
     expect(sql).toMatch(
       /create\s+constraint\s+trigger\s+schedule_occupancy_owner_guard[\s\S]*deferrable\s+initially\s+deferred/i,
     );
-    expect(sql).toMatch(
-      /grant\s+update\s*\(\s*occupied_period,\s*released_at\s*\)\s*on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is,
-    );
+    expect(sql).toMatch(/grant\s+update\s*\(\s*occupied_period\s*\)\s*on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is);
+    expect(sql).toMatch(/grant\s+update\s*\(\s*released_at\s*\)\s+on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is);
     expect(sql).toMatch(
       /revoke\s+delete\s+on\s+app_private\.schedule_occupancy\s+from\s+barber_runtime/i,
     );
@@ -132,5 +131,10 @@ describe("official migration contract", () => {
     expect(sql).toContain("idempotency_request_business_operation_key_unique");
     expect(sql).toContain("idempotency_request_envelope_shape");
     expect(sql).not.toMatch(/raw_token|token_plaintext|pepper/i);
+  });
+
+  it("grants only the policy columns required by the pilot cancellation editor", () => {
+    const sql = migrationSql();
+    expect(sql).toMatch(/grant\s+update\s*\(\s*cancellation_enabled\s*,\s*cancellation_notice_minutes\s*,\s*version\s*,\s*updated_at\s*\)\s*on\s+app_private\.business_scheduling_policy\s+to\s+barber_runtime/is);
   });
 });

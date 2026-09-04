@@ -49,7 +49,10 @@ test.describe.serial("Sprint 1 Service vertical slice", () => {
     await expect(page.getByText("R$ 145,90")).toBeVisible();
 
     await page.goto("/admin/servicos");
-    await page.getByRole("button", { name: "Editar" }).click();
+    const serviceItem = page.locator("li").filter({
+      has: page.getByRole("heading", { name: "Consulta de orientação" }),
+    });
+    await serviceItem.getByRole("button", { name: "Editar" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Consulta personalizada");
     await page.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(page.getByRole("heading", { name: "Consulta personalizada" })).toBeVisible();
@@ -60,8 +63,12 @@ test.describe.serial("Sprint 1 Service vertical slice", () => {
 
     await page.goto("/admin/servicos");
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Desativar" }).click();
-    await expect(page.getByLabel("Status: Inativo")).toBeVisible();
+    await page.locator("li").filter({
+      has: page.getByRole("heading", { name: "Consulta personalizada" }),
+    }).getByRole("button", { name: "Desativar" }).click();
+    await expect(page.locator("li").filter({
+      has: page.getByRole("heading", { name: "Consulta personalizada" }),
+    }).getByLabel("Status: Inativo")).toBeVisible();
 
     await page.goto("/");
     await expect(page.getByText("Consulta personalizada")).toHaveCount(0);

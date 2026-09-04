@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ServiceView } from "@/application/services/service-view";
+import type { AppointmentStatus } from "@/application/agenda/operational-agenda-repository";
+import { AppointmentStatusIndicator } from "@/components/appointments/appointment-status";
 import { normalizeBrazilianWhatsapp } from "@/domain/booking/public-booking";
 import { formatMinorUnits } from "@/shared/money/minor-units";
 
@@ -44,7 +46,10 @@ type DateNotice = Readonly<{
   status: Exclude<DateOption["status"], "AVAILABLE">;
   nextDate: DateOption | null;
 }>;
-type ExistingAppointmentSummary = Readonly<{
+type DeviceAppointmentSummary = Readonly<{
+  appointmentId: string;
+  handle: string;
+  status: AppointmentStatus;
   serviceName: string;
   localDate: string;
   localTime: string;
@@ -53,14 +58,14 @@ type ExistingAppointmentSummary = Readonly<{
 export function PublicServiceCatalog({
   business,
   services,
-  existingAppointment = null,
+  deviceAppointments = [],
 }: Readonly<{
   business: Readonly<{
     publicName: string | null;
     publicDescription: string | null;
   }>;
   services: ServiceView[];
-  existingAppointment?: ExistingAppointmentSummary | null;
+  deviceAppointments?: readonly DeviceAppointmentSummary[];
 }>) {
   const [step, setStep] = useState<Step>("SERVICE");
   const [serviceId, setServiceId] = useState("");
@@ -252,13 +257,13 @@ export function PublicServiceCatalog({
             "Não foi possível confirmar. Seu agendamento ainda não foi criado.",
         );
       }
-      const accessSaved = await establishManagementAccess(
+      const managementPath = await establishManagementAccess(
         body.booking.managementLink,
       );
-      setManagementAccessSaved(accessSaved);
+      setManagementAccessSaved(Boolean(managementPath));
       setConfirmation({
         ...body.booking,
-        managementLink: accessSaved ? "/manage" : body.booking.managementLink,
+        managementLink: managementPath ?? body.booking.managementLink,
       });
       setStep("DONE");
     } catch (cause) {
@@ -289,18 +294,23 @@ export function PublicServiceCatalog({
       </header>
 
       {step !== "DONE" ? <Progress step={step} /> : null}
-      {step === "SERVICE" && existingAppointment ? (
+      {step === "SERVICE" && deviceAppointments.length > 0 ? (
         <section className="mt-6 border-l-4 border-[var(--accent)] bg-[var(--surface)] p-5">
-          <h2 className="text-lg font-semibold">Você tem um agendamento</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-            {existingAppointment.serviceName} · {formatDate(existingAppointment.localDate)}
-            {" às "}{existingAppointment.localTime}
-          </p>
+          <h2 className="text-lg font-semibold">Seus agendamentos neste dispositivo</h2>
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {deviceAppointments.map((item) => <li key={item.appointmentId} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm leading-6"><strong>{item.serviceName}</strong><br />{formatDate(item.localDate)} · {item.localTime}</p>
+                <AppointmentStatusIndicator status={item.status} />
+              </div>
+              <Link href={`/manage/${item.handle}`} className="mt-2 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4">Ver agendamento</Link>
+            </li>)}
+          </ul>
           <Link
             href="/manage"
             className="mt-3 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4"
           >
-            Ver meu agendamento
+            Ver todos neste dispositivo
           </Link>
         </section>
       ) : null}
@@ -629,11 +639,11 @@ export function PublicServiceCatalog({
 export async function establishManagementAccess(
   managementLink: string,
   fetcher: typeof fetch = fetch,
-): Promise<boolean> {
+): Promise<string | null> {
   const token = new URLSearchParams(new URL(managementLink).hash.slice(1)).get(
     "token",
   );
-  if (!token) return false;
+  if (!token) return null;
 
   try {
     const response = await fetcher("/api/public/manage/exchange", {
@@ -641,9 +651,10 @@ export async function establishManagementAccess(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
     });
-    return response.ok;
+    const body = await response.json() as { managementPath?: string };
+    return response.ok && body.managementPath ? body.managementPath : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

@@ -5,6 +5,7 @@ import { loadOperationalPageContext } from "@/delivery/admin/operational-page";
 export const dynamic = "force-dynamic";
 
 const items = [
+  ["Políticas", "/admin/politicas", "Cancelamento pelo cliente"],
   ["Serviços", "/admin/servicos", "Preços, duração e disponibilidade"],
   ["Horários", "/admin/horarios", "Jornada semanal e pausas"],
   ["Datas especiais", "/admin/datas-especiais", "Exceções por data"],

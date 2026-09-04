@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import type {
   AppointmentEventView,
   AppointmentStatus,
+  CancellationPolicy,
   CustomerDetail,
   CustomerSummary,
   OperationalAgendaRepository,
@@ -52,16 +53,19 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
     const events = await this.pool.query<{
       event_type: string; actor_type: string; occurred_at: Date;
       from_status: AppointmentStatus | null; to_status: AppointmentStatus | null;
-    }>(`select e.event_type,e.actor_type,e.occurred_at,e.from_status,e.to_status
+      from_start_at: Date | null; to_start_at: Date | null; reason: string | null;
+    }>(`select e.event_type,e.actor_type,e.occurred_at,e.from_status,e.to_status,
+               e.from_start_at,e.to_start_at,e.details->>'reason' reason
           from app_private.appointment_event e join app_private.appointment a on a.id=e.appointment_id
          where a.business_id=$1 and a.id=$2 order by e.occurred_at,e.id`, [this.scope.businessId, id]);
     return { ...mapAppointment(row), events: events.rows.map((event): AppointmentEventView => ({
       eventType: event.event_type, actorType: event.actor_type, occurredAt: event.occurred_at,
       fromStatus: event.from_status, toStatus: event.to_status,
+      fromStartAt: event.from_start_at, toStartAt: event.to_start_at, reason: event.reason,
     })) };
   }
 
-  async transitionAppointment(input: Readonly<{ appointmentId: string; expectedVersion: number; toStatus: "COMPLETED" | "NO_SHOW" | "CANCELLED"; occurredAt: Date }>) {
+  async transitionAppointment(input: Readonly<{ appointmentId: string; expectedVersion: number; toStatus: "COMPLETED" | "NO_SHOW"; occurredAt: Date }>) {
     const client = await this.pool.connect();
     try {
       await client.query("begin");
@@ -79,24 +83,15 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
       assertOperationalTransitionTime(input.toStatus, row.scheduled_start_at, input.occurredAt);
       const version = row.version + 1;
       await client.query(
-        `update app_private.appointment set status=$3::text,version=$4,updated_at=$5::timestamptz,
-          cancelled_at=case when $3::text='CANCELLED' then $5::timestamptz else null::timestamptz end,
-          cancellation_actor=case when $3::text='CANCELLED' then 'ADMIN'::text else null::text end
+        `update app_private.appointment set status=$3::text,version=$4,updated_at=$5::timestamptz
          where business_id=$1 and id=$2`,
         [this.scope.businessId, input.appointmentId, input.toStatus, version, input.occurredAt],
       );
-      if (input.toStatus === "CANCELLED") {
-        await client.query(
-          `update app_private.schedule_occupancy set released_at=$3
-            where business_id=$1 and appointment_id=$2 and released_at is null`,
-          [this.scope.businessId, input.appointmentId, input.occurredAt],
-        );
-      }
       await client.query(
         `insert into app_private.appointment_event
           (appointment_id,appointment_version,event_type,actor_type,occurred_at,from_status,to_status,from_start_at,to_start_at,from_end_at,to_end_at,details)
          values ($1,$2,$3,'ADMIN',$4,'CONFIRMED',$3,$5,$5,$6,$6,$7::jsonb)`,
-        [input.appointmentId, version, input.toStatus === "CANCELLED" ? "CANCELLED" : input.toStatus, input.occurredAt, row.scheduled_start_at, row.scheduled_end_at, JSON.stringify({ schemaVersion: 1 })],
+        [input.appointmentId, version, input.toStatus, input.occurredAt, row.scheduled_start_at, row.scheduled_end_at, JSON.stringify({ schemaVersion: 1 })],
       );
       await client.query("commit");
       const updated = await this.findAppointment(input.appointmentId);
@@ -149,6 +144,40 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
       [this.scope.businessId, id],
     );
     return { id: row.id, name: row.display_name, whatsapp: row.whatsapp_e164, appointments: appointments.rows.map(mapAppointment) };
+  }
+
+  async getCancellationPolicy(): Promise<CancellationPolicy> {
+    const result = await this.pool.query<{ cancellation_enabled:boolean; cancellation_notice_minutes:number|null; version:number }>(
+      `select p.cancellation_enabled,p.cancellation_notice_minutes,p.version
+         from app_private.business_scheduling_policy p
+        where p.business_id=$1`,
+      [this.scope.businessId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ApplicationError("CANCELLATION_POLICY_NOT_FOUND", "Política de cancelamento não encontrada.", 404);
+    return { enabled:row.cancellation_enabled,noticeMinutes:row.cancellation_notice_minutes,version:row.version };
+  }
+
+  async updateCancellationPolicy(input: Readonly<{ enabled:boolean;noticeMinutes:number|null;expectedVersion:number;occurredAt:Date }>): Promise<CancellationPolicy> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select id from app_private.business where id=$1 for share", [this.scope.businessId]);
+      const result = await client.query<{ cancellation_enabled:boolean;cancellation_notice_minutes:number|null;version:number }>(
+        `update app_private.business_scheduling_policy
+            set cancellation_enabled=$3,cancellation_notice_minutes=$4,version=version+1,updated_at=$5
+          where business_id=$1 and version=$2
+        returning cancellation_enabled,cancellation_notice_minutes,version`,
+        [this.scope.businessId,input.expectedVersion,input.enabled,input.noticeMinutes,input.occurredAt],
+      );
+      const row = result.rows[0];
+      if (!row) throw new ApplicationError("CANCELLATION_POLICY_CONFLICT", "A política mudou. Atualize a página.", 409);
+      await client.query("commit");
+      return { enabled:row.cancellation_enabled,noticeMinutes:row.cancellation_notice_minutes,version:row.version };
+    } catch (error) {
+      await client.query("rollback").catch(() => undefined);
+      throw error;
+    } finally { client.release(); }
   }
 }
 

@@ -415,7 +415,6 @@ export async function getManagedAppointment(
   const appointment = await repository.findManagedAppointment(
     capability.tokenRef,
     capability.tokenVersion,
-    capability.appointmentVersion,
   );
   if (!appointment) throw managementLinkInvalid();
   return appointment;
@@ -448,7 +447,7 @@ export function revokeManagementToken(
   return repository.revokeManagementToken(appointmentId, now, reason);
 }
 
-function calculateBookingAvailability(
+export function calculateBookingAvailability(
   facts: BookingFacts,
   localDate: string,
   now: Date,

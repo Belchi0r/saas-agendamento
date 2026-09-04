@@ -91,7 +91,7 @@ export class PostgresPublicBookingRepository implements PublicBookingRepository 
     const row = result.rows[0];
     return row ? { tokenRef: row.token_ref, tokenVersion: row.token_version, appointmentVersion: row.appointment_version } : null;
   }
-  async findManagedAppointment(tokenRef: string, tokenVersion: number, appointmentVersion: number): Promise<PublicAppointmentView | null> {
+  async findManagedAppointment(tokenRef: string, tokenVersion: number): Promise<PublicAppointmentView | null> {
     const result = await this.pool.query<ManagedRow>(
       `select a.id as appointment_id, a.status, a.version, a.service_name_snapshot,
               a.service_duration_minutes_snapshot, a.service_price_minor_snapshot,
@@ -104,8 +104,8 @@ export class PostgresPublicBookingRepository implements PublicBookingRepository 
          join app_private.appointment a on a.id = t.appointment_id
         where t.id = $1 and t.token_version = $2 and t.revoked_at is null
           and (t.expires_at is null or t.expires_at > clock_timestamp())
-          and a.version = $3 and a.business_id = $4`,
-      [tokenRef, tokenVersion, appointmentVersion, this.scope.businessId],
+          and a.business_id = $3`,
+      [tokenRef, tokenVersion, this.scope.businessId],
     );
     return result.rows[0] ? managedView(result.rows[0]) : null;
   }

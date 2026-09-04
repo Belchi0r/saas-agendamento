@@ -19,7 +19,7 @@ const databaseSuite = databaseUrl ? describe : describe.skip;
 const BUSINESS = "10000000-0000-4000-8000-000000000001";
 const ADMIN = "20000000-0000-4000-8000-000000000001";
 const SERVICE = "30000000-0000-4000-8000-000000000001";
-const NOW = new Date("2026-08-27T12:00:00Z");
+const NOW = new Date("2099-08-27T12:00:00Z");
 const RUNTIME_LOGIN = "barber_runtime_integration_login";
 const RUNTIME_PASSWORD = "integration-runtime-password";
 const secrets: BookingSecrets = {
@@ -74,16 +74,16 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
 
   it("enumerates persisted rules, creates snapshots, and replays exactly one effect", async () => {
     const dateOptions = await listPublicBookingDateOptions(repository, SERVICE, NOW);
-    expect(dateOptions.dates.find((date) => date.localDate === "2026-08-27")).toMatchObject({
+    expect(dateOptions.dates.find((date) => date.localDate === "2099-08-27")).toMatchObject({
       status: "NOT_WORKING",
       reason: "NO_WORKING_WINDOW",
     });
-    expect(dateOptions.dates.find((date) => date.localDate === "2026-08-31")).toMatchObject({
+    expect(dateOptions.dates.find((date) => date.localDate === "2099-08-31")).toMatchObject({
       status: "AVAILABLE",
       firstAvailableLocalTime: "09:00",
     });
 
-    const availability = await listPublicBookingAvailability(repository, SERVICE, "2026-08-31", NOW);
+    const availability = await listPublicBookingAvailability(repository, SERVICE, "2099-08-31", NOW);
     expect(availability.slots.slice(0, 4).map((slot) => slot.startLocalTime)).toEqual(["09:00","09:15","09:30","09:45"]);
     expect(availability.slots.some((slot) => slot.startLocalTime === "12:00")).toBe(false);
 
@@ -99,7 +99,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
     expect(counts.rows[0]).toEqual({ appointments:1, customers:1, occupancies:1, events:1, receipts:1 });
     await pool.query(`update app_private.service set name='Nome novo',duration_minutes=60,price_minor=7000,version=2 where id=$1`, [SERVICE]);
     const snapshot = await pool.query(`select service_name_snapshot,service_duration_minutes_snapshot,service_price_minor_snapshot,customer_whatsapp_snapshot,timezone_snapshot,local_date_snapshot::text,local_time_snapshot::text from app_private.appointment`);
-    expect(snapshot.rows[0]).toMatchObject({ service_name_snapshot:"Corte essencial",service_duration_minutes_snapshot:45,service_price_minor_snapshot:5000,customer_whatsapp_snapshot:"+5561994402561",timezone_snapshot:"America/Sao_Paulo",local_date_snapshot:"2026-08-31" });
+    expect(snapshot.rows[0]).toMatchObject({ service_name_snapshot:"Corte essencial",service_duration_minutes_snapshot:45,service_price_minor_snapshot:5000,customer_whatsapp_snapshot:"+5561994402561",timezone_snapshot:"America/Sao_Paulo",local_date_snapshot:"2099-08-31" });
 
     const rawToken = new URL(first.managementLink).hash.replace("#token=", "");
     const persistence = JSON.stringify((await pool.query(`select encode(token_hash,'hex') token_hash,encode(response_envelope,'hex') response_envelope from app_private.appointment_access_token cross join app_private.idempotency_request`)).rows);
@@ -143,7 +143,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
   it("keeps replacement windows and fresh occupancies in the aggregated date calendar", async () => {
     const exception = await pool.query<{ id: string }>(
       `insert into app_private.date_availability_exception (business_id,local_date,mode)
-       values ($1,'2026-09-01','REPLACE') returning id`,
+       values ($1,'2099-09-01','REPLACE') returning id`,
       [BUSINESS],
     );
     await pool.query(
@@ -154,7 +154,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
     );
 
     const beforeOccupancy = await listPublicBookingDateOptions(repository, SERVICE, NOW);
-    expect(beforeOccupancy.dates.find((date) => date.localDate === "2026-09-01")).toMatchObject({
+    expect(beforeOccupancy.dates.find((date) => date.localDate === "2099-09-01")).toMatchObject({
       status: "AVAILABLE",
       firstAvailableLocalTime: "10:00",
       availableSlotCount: 2,
@@ -167,12 +167,12 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
       await client.query(
         `insert into app_private.blocked_period
           (id,business_id,start_at,end_at,timezone_snapshot)
-         values ($1,$2,'2026-09-01T13:00:00Z','2026-09-01T14:00:00Z','America/Sao_Paulo')`,
+         values ($1,$2,'2099-09-01T13:00:00Z','2099-09-01T14:00:00Z','America/Sao_Paulo')`,
         [blockId, BUSINESS],
       );
       await client.query(
         `insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period)
-         values ($1,$2,tstzrange('2026-09-01T13:00:00Z','2026-09-01T14:00:00Z','[)'))`,
+         values ($1,$2,tstzrange('2099-09-01T13:00:00Z','2099-09-01T14:00:00Z','[)'))`,
         [BUSINESS, blockId],
       );
       await client.query("commit");
@@ -183,7 +183,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
       client.release();
     }
     const afterOccupancy = await listPublicBookingDateOptions(repository, SERVICE, NOW);
-    expect(afterOccupancy.dates.find((date) => date.localDate === "2026-09-01")).toMatchObject({
+    expect(afterOccupancy.dates.find((date) => date.localDate === "2099-09-01")).toMatchObject({
       status: "FULLY_BOOKED",
       reason: "OCCUPIED",
       availableSlotCount: 0,
@@ -216,8 +216,8 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
       const booking = confirmPublicBooking(repository, command("11:00", "Bloqueado", "+5561999990003"), "idem-block-race-00001", secrets, "http://localhost:3000", NOW);
       await observeBookingLock(pool);
       const blockId = "40000000-0000-4000-8000-000000000001";
-      await holder.query(`insert into app_private.blocked_period (id,business_id,start_at,end_at,timezone_snapshot) values ($1,$2,'2026-08-31T14:00:00Z','2026-08-31T15:00:00Z','America/Sao_Paulo')`, [blockId,BUSINESS]);
-      await holder.query(`insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period) values ($1,$2,tstzrange('2026-08-31T14:00:00Z','2026-08-31T15:00:00Z','[)'))`, [BUSINESS,blockId]);
+      await holder.query(`insert into app_private.blocked_period (id,business_id,start_at,end_at,timezone_snapshot) values ($1,$2,'2099-08-31T14:00:00Z','2099-08-31T15:00:00Z','America/Sao_Paulo')`, [blockId,BUSINESS]);
+      await holder.query(`insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period) values ($1,$2,tstzrange('2099-08-31T14:00:00Z','2099-08-31T15:00:00Z','[)'))`, [BUSINESS,blockId]);
       await holder.query("commit");
       await expect(booking).rejects.toMatchObject({ code:"BOOKING_SLOT_UNAVAILABLE",status:409 });
       expect((await pool.query(`select count(*)::int count from app_private.blocked_period where active`)).rows[0]?.count).toBe(1);
@@ -318,7 +318,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
       NOW,
     );
     await pool.query(
-      "insert into app_private.date_availability_exception (business_id,local_date,mode) values ($1,'2026-08-31','CLOSED')",
+      "insert into app_private.date_availability_exception (business_id,local_date,mode) values ($1,'2099-08-31','CLOSED')",
       [BUSINESS],
     );
 
@@ -337,11 +337,11 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
       await client.query("begin");
       const blockId = "40000000-0000-4000-8000-000000000099";
       await client.query(
-        "insert into app_private.blocked_period (id,business_id,start_at,end_at,timezone_snapshot) values ($1,$2,'2026-08-31T13:00:00Z','2026-08-31T14:30:00Z','America/Sao_Paulo')",
+        "insert into app_private.blocked_period (id,business_id,start_at,end_at,timezone_snapshot) values ($1,$2,'2099-08-31T13:00:00Z','2099-08-31T14:30:00Z','America/Sao_Paulo')",
         [blockId, BUSINESS],
       );
       await client.query(
-        "insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period) values ($1,$2,tstzrange('2026-08-31T13:00:00Z','2026-08-31T14:30:00Z','[)'))",
+        "insert into app_private.schedule_occupancy (business_id,blocked_period_id,occupied_period) values ($1,$2,tstzrange('2099-08-31T13:00:00Z','2099-08-31T14:30:00Z','[)'))",
         [BUSINESS, blockId],
       );
       await client.query("commit");
@@ -371,7 +371,7 @@ databaseSuite("Sprint 4 public booking on real PostgreSQL", () => {
 });
 
 function command(localTime: string, customerName: string, whatsappE164: string, durationMinutes = 45, version = 1): PublicBookingCommand {
-  return { serviceId:SERVICE,localDate:"2026-08-31",localTime,customerName,whatsappE164,reviewedService:{version,name:"Corte essencial",durationMinutes,priceMinor:5000,currencyCode:"BRL"} };
+  return { serviceId:SERVICE,localDate:"2099-08-31",localTime,customerName,whatsappE164,reviewedService:{version,name:"Corte essencial",durationMinutes,priceMinor:5000,currencyCode:"BRL"} };
 }
 
 async function observeBookingLock(pool: Pool): Promise<void> {

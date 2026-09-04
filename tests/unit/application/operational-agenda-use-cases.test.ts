@@ -6,6 +6,7 @@ import {
   operationalDayRange,
   todayInBusinessTimezone,
   transitionOperationalAppointment,
+  updateCancellationPolicy,
 } from "@/application/agenda/operational-agenda-use-cases";
 import type { OperationalAgendaRepository } from "@/application/agenda/operational-agenda-repository";
 
@@ -42,7 +43,6 @@ describe("operational agenda use cases", () => {
   it.each([
     ["complete", "COMPLETED"],
     ["no-show", "NO_SHOW"],
-    ["cancel", "CANCELLED"],
   ] as const)("maps %s to %s", async (action, toStatus) => {
     const transitionAppointment = vi.fn().mockResolvedValue({ status: toStatus });
     const repository = { transitionAppointment } as unknown as OperationalAgendaRepository;
@@ -53,5 +53,14 @@ describe("operational agenda use cases", () => {
   it("does not expose a missing or cross-scope appointment", async () => {
     const repository = { findAppointment: vi.fn().mockResolvedValue(null) } as unknown as OperationalAgendaRepository;
     await expect(getOperationalAppointment(repository, "missing")).rejects.toMatchObject({ code: "APPOINTMENT_NOT_FOUND", status: 404 });
+  });
+
+  it("normalizes disabled cancellation and validates enabled notice", async () => {
+    const update = vi.fn().mockResolvedValue({ enabled:false,noticeMinutes:null,version:2 });
+    const repository = { updateCancellationPolicy:update } as unknown as OperationalAgendaRepository;
+    await updateCancellationPolicy(repository,{enabled:false,noticeMinutes:60,expectedVersion:1},new Date("2026-09-03T12:00:00Z"));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({enabled:false,noticeMinutes:null,expectedVersion:1}));
+    expect(() => updateCancellationPolicy(repository,{enabled:true,noticeMinutes:null,expectedVersion:1}))
+      .toThrow(expect.objectContaining({code:"CANCELLATION_POLICY_INVALID"}));
   });
 });

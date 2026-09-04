@@ -156,35 +156,39 @@ describe("public Service catalog", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows an existing appointment only when the server provides a capability-backed summary", () => {
+  it("shows separate capability-backed appointments for this device", () => {
     render(
       <PublicServiceCatalog
         business={{ publicName: "Estúdio Horizonte", publicDescription: null }}
         services={[]}
-        existingAppointment={{
+        deviceAppointments={[{
+          appointmentId: "appointment-1",
+          handle: "a".repeat(24),
+          status: "CONFIRMED",
           serviceName: "Sessão essencial",
           localDate: "2026-09-01",
           localTime: "14:00",
-        }}
+        }]}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Você tem um agendamento" })).toBeVisible();
-    expect(screen.getByText("Sessão essencial · 01/09/2026 às 14:00")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Ver meu agendamento" })).toHaveAttribute(
+    expect(screen.getByRole("heading", { name: "Seus agendamentos neste dispositivo" })).toBeVisible();
+    expect(screen.getByText("Sessão essencial")).toBeVisible();
+    expect(screen.getByText("01/09/2026 · 14:00")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ver agendamento" })).toHaveAttribute(
       "href",
-      "/manage",
+      `/manage/${"a".repeat(24)}`,
     );
   });
 
   it("exchanges the fragment capability without browser storage and degrades safely", async () => {
-    const fetcher = vi.fn().mockResolvedValue({ ok: true });
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ managementPath:`/manage/${"a".repeat(24)}` }) });
     const token = "a".repeat(43);
 
     await expect(establishManagementAccess(
       `http://localhost:3000/manage#token=${token}`,
       fetcher as unknown as typeof fetch,
-    )).resolves.toBe(true);
+    )).resolves.toBe(`/manage/${"a".repeat(24)}`);
     expect(fetcher).toHaveBeenCalledWith(
       "/api/public/manage/exchange",
       expect.objectContaining({
@@ -195,7 +199,7 @@ describe("public Service catalog", () => {
     await expect(establishManagementAccess(
       "http://localhost:3000/manage",
       fetcher as unknown as typeof fetch,
-    )).resolves.toBe(false);
+    )).resolves.toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

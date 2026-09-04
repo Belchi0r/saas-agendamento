@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 export function ManagementBootstrap() {
-  const [message, setMessage] = useState("Validando seu acesso…");
+  const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
-    window.history.replaceState(null, "", "/manage");
-    if (!token) {
-      queueMicrotask(() => setMessage("Este acesso não é válido."));
-      return;
-    }
+    if (!token) return;
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    queueMicrotask(() => setMessage("Validando seu acesso…"));
     void fetch("/api/public/manage/exchange", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
-      .then((response) => { if (!response.ok) throw new Error("invalid"); window.location.replace("/manage"); })
+      .then(async (response) => {
+        const body = await response.json() as { managementPath?: string };
+        if (!response.ok || !body.managementPath) throw new Error("invalid");
+        window.location.replace(body.managementPath);
+      })
       .catch(() => setMessage("Este acesso não é válido."));
   }, []);
-  return <p className="mt-4 text-[var(--muted)]">{message}</p>;
+  return message ? <p aria-live="polite" className="mt-4 text-[var(--muted)]">{message}</p> : null;
 }

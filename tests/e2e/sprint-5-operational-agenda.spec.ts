@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe.serial("Sprint 5 operational agenda", () => {
   test("admin creates a future booking, cannot close it early and finds customers while typing", async ({ page }) => {
     test.setTimeout(60_000);
+    const bookingDate=nextMonday();
     await page.goto("/admin/login");
     await page.getByLabel("E-mail").fill("admin@example.test");
     await page.getByLabel("Senha").fill("e2e-password-strong");
@@ -26,8 +27,8 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     if (await replace.isVisible()) await replace.click();
 
     await page.goto("/admin/agenda/novo");
-    await page.getByRole("button", { name: /Corte Sprint 5/ }).click();
-    await page.getByRole("button", { name: /31\/08\/2026/ }).click();
+    await page.getByRole("button", { name: /^Corte Sprint 5 45 min/ }).click();
+    await page.getByRole("button", { name: new RegExp(bookingDate.display) }).click();
     await page.getByRole("button", { name: "16:00", exact: true }).click();
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByLabel("Nome").fill("Cliente Operacional");
@@ -40,7 +41,7 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await expect(page.getByText("Cliente Operacional")).toBeVisible();
     await expect(page.getByText("Agenda administrativa")).toBeVisible();
     await expect(page.getByText("(61) 99555-0123")).toBeVisible();
-    await expect(page.getByText("31/08/2026 · 16:00", { exact: true })).toBeVisible();
+    await expect(page.getByText(`${bookingDate.display} · 16:00`, { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Chamar no WhatsApp" })).toHaveAttribute("href", "https://wa.me/5561995550123");
     await expect(page.getByRole("button", { name: "Concluir" })).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Não compareceu" })).not.toBeVisible();
@@ -69,7 +70,7 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await page.getByRole("link", { name: /Cliente Operacional/ }).click();
     await expect(page.getByRole("heading", { name: "Cliente Operacional" })).toBeVisible();
     await expect(page.getByText("(61) 99555-0123")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Corte Sprint 5 · 31/08/2026 · 16:00", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: `Corte Sprint 5 · ${bookingDate.display} · 16:00`, exact: true })).toBeVisible();
   });
 
   test("admin routes reject unauthenticated access", async ({ browser }) => {
@@ -80,3 +81,11 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await context.close();
   });
 });
+
+function nextMonday(){
+  const date=new Date();
+  date.setHours(12,0,0,0);
+  date.setDate(date.getDate()+1);
+  while(date.getDay()!==1)date.setDate(date.getDate()+1);
+  return {display:new Intl.DateTimeFormat("pt-BR").format(date)};
+}

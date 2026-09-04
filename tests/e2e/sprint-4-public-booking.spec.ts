@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const bookingDate=nextWeekday(2);
+
 async function reachBookingReview(
   page: Page,
   customerName: string,
@@ -8,7 +10,7 @@ async function reachBookingReview(
   await page.goto("/");
   await page.getByRole("button", { name: /Corte público E2E/ }).click();
   await page
-    .getByRole("button", { name: "Escolher terça-feira, 1 de setembro" })
+    .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
     .click();
   await page.getByRole("button", { name: "09:00", exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -18,7 +20,7 @@ async function reachBookingReview(
     whatsapp === "61994402561" ? "(61) 99440-2561" : "(61) 99440-2562",
   );
   await page.getByRole("button", { name: "Revisar" }).click();
-  await expect(page.getByText("01/09/2026 às 09:00")).toBeVisible();
+  await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
 }
 
 test.describe.serial("Sprint 4 public booking vertical slice", () => {
@@ -76,7 +78,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     expect(dateDiscoveryTiming).toMatch(/^availability-dates;dur=\d+(?:\.\d)$/);
     console.info(`Public availability dates: ${dateDiscoveryTiming}`);
     await page
-      .getByRole("button", { name: "Escolher terça-feira, 1 de setembro" })
+      .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
     await expect(
       page.getByRole("heading", { name: "Escolha o horário" }),
@@ -89,7 +91,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await page.goto("/");
     await page.getByRole("button", { name: /Corte público E2E/ }).click();
     await page
-      .getByRole("button", { name: "Escolher terça-feira, 1 de setembro" })
+      .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
     await expect(page.getByRole("button", { name: "11:15", exact: true }))
       .toBeVisible();
@@ -97,7 +99,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await page.goto("/");
     await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
     await page
-      .getByRole("button", { name: "Escolher terça-feira, 1 de setembro" })
+      .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
 
     await page.getByRole("button", { name: "11:00", exact: true }).click();
@@ -107,7 +109,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await expect(page.getByLabel("WhatsApp"))
       .toHaveValue("(61) 99440-2560");
     await page.getByRole("button", { name: "Revisar" }).click();
-    await expect(page.getByText("01/09/2026 às 11:00")).toBeVisible();
+    await expect(page.getByText(`${bookingDate.display} às 11:00`)).toBeVisible();
     await page.getByRole("button", { name: "Confirmar agendamento" }).click();
     await expect(
       page.getByRole("heading", { name: "Agendamento confirmado" }),
@@ -140,22 +142,25 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     const managementLink = page.getByRole("link", {
       name: "Gerenciar agendamento",
     });
-    await expect(managementLink).toHaveAttribute("href", "/manage");
+    await expect(managementLink).toHaveAttribute("href", /\/manage\/[A-Za-z0-9_-]{24}/);
+    const managementPath = await managementLink.getAttribute("href");
+    expect(managementPath).toBeTruthy();
     await expect(page.getByText(/Acesso seguro salvo neste navegador/)).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Você tem um agendamento" }))
-      .toBeVisible();
-    await expect(page.getByText("Corte público E2E · 01/09/2026 às 09:00"))
-      .toBeVisible();
-    await page.getByRole("link", { name: "Ver meu agendamento" }).click();
+    const deviceSection = page.getByRole("heading", { name: "Seus agendamentos neste dispositivo" }).locator("..");
+    await expect(deviceSection).toBeVisible();
+    const managedAppointment = deviceSection.locator("li").filter({ hasText:"Corte público E2E" });
+    await expect(managedAppointment).toContainText(`${bookingDate.display} · 09:00`);
+    await managedAppointment.getByRole("link", { name: "Ver agendamento" }).click();
 
-    await expect(page).toHaveURL(/\/manage$/);
-    await expect(page.getByRole("heading", { name: "Confirmado" })).toBeVisible();
-    await expect(page.getByText("01/09/2026 às 09:00")).toBeVisible();
+    await expect(page).toHaveURL(/\/manage\/[A-Za-z0-9_-]{24}$/);
+    await expect(page.getByRole("heading", { name: "Agendamento confirmado" })).toBeVisible();
+    await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
     await expect(page.getByText("Cliente E2E")).toBeVisible();
     await expect(page.getByText("(61) 99440-2561")).toBeVisible();
-    await expect(page.getByText("Gerenciamento somente para consulta")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remarcar horário" })).toBeVisible();
+    await expect(page.getByText("Este agendamento não pode ser cancelado online.")).toBeVisible();
     await expect(page).not.toHaveURL(/#token=/);
 
     await page.goto("/admin/horarios");
@@ -169,8 +174,19 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     })).toBeVisible();
     await expect(page.getByText(/1 agendamento futuro continua confirmado/)).toBeVisible();
 
-    await page.goto("/manage");
-    await expect(page.getByRole("heading", { name: "Confirmado" })).toBeVisible();
-    await expect(page.getByText("01/09/2026 às 09:00")).toBeVisible();
+    await page.goto(managementPath!);
+    await expect(page.getByRole("heading", { name: "Agendamento confirmado" })).toBeVisible();
+    await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
   });
 });
+
+function nextWeekday(weekday:number){
+  const date=new Date();
+  date.setHours(12,0,0,0);
+  date.setDate(date.getDate()+1);
+  while(date.getDay()!==weekday)date.setDate(date.getDate()+1);
+  return {
+    display:new Intl.DateTimeFormat("pt-BR").format(date),
+    longLabel:new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"numeric",month:"long"}).format(date),
+  };
+}

@@ -30,6 +30,9 @@ export type AppointmentEventView = Readonly<{
   occurredAt: Date;
   fromStatus: AppointmentStatus | null;
   toStatus: AppointmentStatus | null;
+  fromStartAt: Date | null;
+  toStartAt: Date | null;
+  reason: string | null;
 }>;
 
 export type CustomerSummary = Readonly<{
@@ -46,6 +49,12 @@ export type CustomerDetail = Readonly<{
   appointments: readonly OperationalAppointment[];
 }>;
 
+export type CancellationPolicy = Readonly<{
+  enabled: boolean;
+  noticeMinutes: number | null;
+  version: number;
+}>;
+
 export interface OperationalAgendaRepository {
   readonly scope: BusinessScope;
   listAppointments(startAt: Date, endAt: Date): Promise<OperationalAppointment[]>;
@@ -53,9 +62,16 @@ export interface OperationalAgendaRepository {
   transitionAppointment(input: Readonly<{
     appointmentId: string;
     expectedVersion: number;
-    toStatus: "COMPLETED" | "NO_SHOW" | "CANCELLED";
+    toStatus: "COMPLETED" | "NO_SHOW";
     occurredAt: Date;
   }>): Promise<OperationalAppointment>;
   listCustomers(query: string): Promise<CustomerSummary[]>;
   findCustomer(id: string): Promise<CustomerDetail | null>;
+  getCancellationPolicy(): Promise<CancellationPolicy>;
+  updateCancellationPolicy(input: Readonly<{
+    enabled: boolean;
+    noticeMinutes: number | null;
+    expectedVersion: number;
+    occurredAt: Date;
+  }>): Promise<CancellationPolicy>;
 }
