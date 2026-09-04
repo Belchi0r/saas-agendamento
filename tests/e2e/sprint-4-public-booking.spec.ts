@@ -9,17 +9,18 @@ async function reachBookingReview(
 ) {
   await page.goto("/");
   await page.getByRole("button", { name: /Corte público E2E/ }).click();
+  await page.getByRole("button", { name: /Continuar para datas/ }).click();
   await page
     .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
     .click();
   await page.getByRole("button", { name: "09:00", exact: true }).click();
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByLabel("Nome", { exact: true }).fill(customerName);
+  await page.getByRole("button", { name: /Continuar para seus dados/ }).click();
+  await page.getByLabel(/Nome/).fill(customerName);
   await page.getByLabel("WhatsApp").fill(whatsapp);
   await expect(page.getByLabel("WhatsApp")).toHaveValue(
     whatsapp === "61994402561" ? "(61) 99440-2561" : "(61) 99440-2562",
   );
-  await page.getByRole("button", { name: "Revisar" }).click();
+  await page.getByRole("button", { name: /Revisar agendamento/ }).click();
   await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
 }
 
@@ -77,11 +78,12 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     const dateDiscoveryTiming = (await dateDiscoveryResponse).headers()["server-timing"];
     expect(dateDiscoveryTiming).toMatch(/^availability-dates;dur=\d+(?:\.\d)$/);
     console.info(`Public availability dates: ${dateDiscoveryTiming}`);
+    await page.getByRole("button", { name: /Continuar para datas/ }).click();
     await page
       .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
     await expect(
-      page.getByRole("heading", { name: "Escolha o horário" }),
+      page.getByRole("heading", { name: /Escolha.*horário/i }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "11:00", exact: true }))
       .toBeVisible();
@@ -90,6 +92,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
 
     await page.goto("/");
     await page.getByRole("button", { name: /Corte público E2E/ }).click();
+    await page.getByRole("button", { name: /Continuar para datas/ }).click();
     await page
       .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
@@ -98,21 +101,22 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
 
     await page.goto("/");
     await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
+    await page.getByRole("button", { name: /Continuar para datas/ }).click();
     await page
       .getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })
       .click();
 
     await page.getByRole("button", { name: "11:00", exact: true }).click();
-    await page.getByRole("button", { name: "Continuar", exact: true }).click();
-    await page.getByLabel("Nome", { exact: true }).fill("Cliente 50 min");
+    await page.getByRole("button", { name: /Continuar para seus dados/ }).click();
+    await page.getByLabel(/Nome/).fill("Cliente 50 min");
     await page.getByLabel("WhatsApp").fill("61994402560");
     await expect(page.getByLabel("WhatsApp"))
       .toHaveValue("(61) 99440-2560");
-    await page.getByRole("button", { name: "Revisar" }).click();
+    await page.getByRole("button", { name: /Revisar agendamento/ }).click();
     await expect(page.getByText(`${bookingDate.display} às 11:00`)).toBeVisible();
-    await page.getByRole("button", { name: "Confirmar agendamento" }).click();
+    await page.getByRole("button", { name: /Confirmar agendamento/ }).click();
     await expect(
-      page.getByRole("heading", { name: "Agendamento confirmado" }),
+      page.getByRole("heading", { name: /confirmado/i }),
     ).toBeVisible();
     await expect(page.getByText("Barba 50 min E2E", { exact: true }))
       .toBeVisible();
@@ -123,13 +127,13 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await reachBookingReview(page, "Cliente E2E", "61994402561");
     await reachBookingReview(competitorPage, "Cliente concorrente", "61994402562");
 
-    await page.getByRole("button", { name: "Confirmar agendamento" }).click();
+    await page.getByRole("button", { name: /Confirmar agendamento/ }).click();
 
     await expect(
-      page.getByRole("heading", { name: "Agendamento confirmado" }),
+      page.getByRole("heading", { name: /confirmado/i }),
     ).toBeVisible();
     await competitorPage
-      .getByRole("button", { name: "Confirmar agendamento" })
+      .getByRole("button", { name: /Confirmar agendamento/ })
       .click();
     await expect(
       competitorPage.getByText(
@@ -137,7 +141,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       ),
     ).toBeVisible();
     await expect(
-      competitorPage.getByRole("heading", { name: "Escolha o horário" }),
+      competitorPage.getByRole("heading", { name: /Escolha.*horário/i }),
     ).toBeVisible();
     const managementLink = page.getByRole("link", {
       name: "Gerenciar agendamento",
@@ -155,8 +159,9 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await managedAppointment.getByRole("link", { name: "Ver agendamento" }).click();
 
     await expect(page).toHaveURL(/\/manage\/[A-Za-z0-9_-]{24}$/);
-    await expect(page.getByRole("heading", { name: "Agendamento confirmado" })).toBeVisible();
-    await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Gerenciar agendamento" })).toBeVisible();
+    await expect(page.getByText("Confirmado")).toBeVisible();
+    await expect(page.getByText("09:00")).toBeVisible();
     await expect(page.getByText("Cliente E2E")).toBeVisible();
     await expect(page.getByText("(61) 99440-2561")).toBeVisible();
     await expect(page.getByRole("button", { name: "Remarcar horário" })).toBeVisible();
@@ -175,8 +180,125 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await expect(page.getByText(/1 agendamento futuro continua confirmado/)).toBeVisible();
 
     await page.goto(managementPath!);
-    await expect(page.getByRole("heading", { name: "Agendamento confirmado" })).toBeVisible();
-    await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Gerenciar agendamento" })).toBeVisible();
+    await expect(page.getByText("Confirmado")).toBeVisible();
+    await expect(page.getByText("09:00")).toBeVisible();
+  });
+
+  test("validates responsive layout without horizontal overflow across 360, 390, 430, 1440 viewports and captures real screenshots", async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 430, height: 932 },
+      { width: 1440, height: 900 },
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+
+      // Step: SERVICE
+      await expect(page.getByRole("heading", { name: /Barba 50 min E2E/ })).toBeVisible();
+      const serviceOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      expect(serviceOverflow).toBe(true);
+
+      // Select service
+      await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
+      const continueToDates = page.getByRole("button", { name: /Continuar para datas/ });
+      const stickyContinue = page.getByRole("button", { name: /Continuar/ });
+      if (await continueToDates.isVisible()) {
+        await continueToDates.click();
+      } else {
+        await stickyContinue.click();
+      }
+
+      // Step: DATE
+      await expect(page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })).toBeVisible();
+      const datesOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      expect(datesOverflow).toBe(true);
+
+      // Select date
+      await page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` }).click();
+
+      // Step: TIME
+      await expect(page.getByRole("heading", { name: /Escolha.*horário/i })).toBeVisible();
+      const timesOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      expect(timesOverflow).toBe(true);
+    }
+
+    // Now complete real flow with screenshots at 390x844
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /Barba 50 min E2E/ })).toBeVisible();
+    await page.screenshot({ path: "real_service.png" });
+
+    await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
+    const stickyToDates = page.getByRole("button", { name: /Continuar/ });
+    if (await stickyToDates.isVisible()) {
+      await stickyToDates.click();
+    } else {
+      await page.getByRole("button", { name: /Continuar para datas/ }).click();
+    }
+
+    await expect(page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })).toBeVisible();
+    await page.screenshot({ path: "real_dates.png" });
+
+    await page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` }).click();
+    await expect(page.getByRole("heading", { name: /Escolha.*horário/i })).toBeVisible();
+    await page.screenshot({ path: "real_times.png" });
+
+    const availableSlot = page.locator("button").filter({ hasText: /^\d\d:\d\d$/ }).first();
+    await expect(availableSlot).toBeVisible();
+    await availableSlot.click();
+
+    const stickyToCustomer = page.getByRole("button", { name: /Continuar/ });
+    if (await stickyToCustomer.isVisible()) {
+      await stickyToCustomer.click();
+    } else {
+      await page.getByRole("button", { name: /Continuar para seus dados/ }).click();
+    }
+
+    await expect(page.getByLabel(/Nome/)).toBeVisible();
+    const detailsOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(detailsOverflow).toBe(true);
+    await page.screenshot({ path: "real_details.png" });
+
+    await page.getByLabel(/Nome/).fill("Cliente Screenshots");
+    await page.getByLabel("WhatsApp").fill("61994402599");
+
+    const stickyToReview = page.getByRole("button", { name: /Revisar/ });
+    if (await stickyToReview.isVisible()) {
+      await stickyToReview.click();
+    } else {
+      await page.getByRole("button", { name: /Revisar agendamento/ }).click();
+    }
+
+    await expect(page.getByRole("heading", { name: /Confira seu horário/i })).toBeVisible();
+    const reviewOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(reviewOverflow).toBe(true);
+    await page.screenshot({ path: "real_review.png" });
+
+    const confirmBtn = page.getByRole("button", { name: /Confirmar agendamento/ });
+    await confirmBtn.click();
+
+    await expect(page.getByRole("heading", { name: /confirmado/i })).toBeVisible();
+    const successOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(successOverflow).toBe(true);
+    await page.screenshot({ path: "real_success.png" });
   });
 });
 

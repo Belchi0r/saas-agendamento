@@ -1,51 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ServiceView } from "@/application/services/service-view";
 import type { AppointmentStatus } from "@/application/agenda/operational-agenda-repository";
-import { AppointmentStatusIndicator } from "@/components/appointments/appointment-status";
+import type { ServiceView } from "@/application/services/service-view";
 import { normalizeBrazilianWhatsapp } from "@/domain/booking/public-booking";
 import { formatMinorUnits } from "@/shared/money/minor-units";
 
+import { maskBrazilianWhatsappInput } from "./brazilian-whatsapp";
 import {
-  formatBrazilianWhatsapp,
-  maskBrazilianWhatsappInput,
-} from "./brazilian-whatsapp";
+  BookingProgress,
+  BookingReview,
+  BookingSkeleton,
+  BookingStickyAction,
+  BookingSuccess,
+  CustomerDetails,
+  DateAvailabilitySelector,
+  formatLongDate,
+  formatMonth,
+  formatShortDate,
+  formatWeekday,
+  ServiceSelector,
+  TimeSlotGrid,
+  type BookingConfirmation as Confirmation,
+  type BookingDateOption as DateOption,
+  type BookingSlot as Slot,
+  type BookingStep as Step,
+} from "./booking-flow-presentation";
 
-type Step = "SERVICE" | "DATE" | "TIME" | "CUSTOMER" | "REVIEW" | "DONE";
-type Slot = Readonly<{
-  startLocalTime: string;
-  startAtUtc: string;
-  endAtUtc: string;
-  offset: string;
-}>;
-type DateOption = Readonly<{
-  localDate: string;
-  status: "AVAILABLE" | "NOT_WORKING" | "TOO_SOON" | "FULLY_BOOKED";
-  reason: "CLOSED" | "NO_WORKING_WINDOW" | "SERVICE_DOES_NOT_FIT" | "LEAD_TIME" | "OCCUPIED" | null;
-  availableSlotCount: number;
-  firstAvailableLocalTime: string | null;
-}>;
-type Confirmation = {
-  appointment: {
-    serviceName: string;
-    localDate: string;
-    localTime: string;
-    durationMinutes: number;
-    priceMinor: number;
-    currencyCode: string;
-    customerName: string;
-    customerWhatsapp?: string;
-  };
-  managementLink: string;
-};
 type DateNotice = Readonly<{
   unavailableDate: string;
   status: Exclude<DateOption["status"], "AVAILABLE">;
   nextDate: DateOption | null;
 }>;
+
 type DeviceAppointmentSummary = Readonly<{
   appointmentId: string;
   handle: string;
@@ -83,16 +72,22 @@ export function PublicServiceCatalog({
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [managementAccessSaved, setManagementAccessSaved] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
+  const dateRequestVersion = useRef(0);
+
   const service = useMemo(
     () => services.find((item) => item.id === serviceId) ?? null,
     [serviceId, services],
   );
-  const availableDates = dateOptions.filter(
-    (date) => date.status === "AVAILABLE",
+
+  const availableDates = useMemo(
+    () => dateOptions.filter((d) => d.status === "AVAILABLE"),
+    [dateOptions],
   );
-  const hasWorkingDate = dateOptions.some(
-    (date) => date.status !== "NOT_WORKING",
+  const hasWorkingDate = useMemo(
+    () => dateOptions.some((d) => d.status !== "NOT_WORKING"),
+    [dateOptions],
   );
+
   const resetIntent = () => {
     idempotencyKey.current = null;
   };
@@ -117,19 +112,19 @@ export function PublicServiceCatalog({
     const response = await fetch(`/api/public/availability/dates?${params}`, {
       cache: "no-store",
     });
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       availability?: { dates: DateOption[] };
       error?: { message: string };
     };
     if (!response.ok || !body.availability) {
-      throw new Error(
-        body.error?.message ?? "Não foi possível buscar as próximas datas.",
-      );
+      throw new Error(body.error?.message ?? "Não foi possível buscar as próximas datas.");
     }
     return body.availability.dates;
   }
 
   async function chooseService(id: string) {
+    const requestVersion = dateRequestVersion.current + 1;
+    dateRequestVersion.current = requestVersion;
     setServiceId(id);
     setDateOptions([]);
     setVisibleDateCount(6);
@@ -139,18 +134,20 @@ export function PublicServiceCatalog({
     setSlots([]);
     setError("");
     resetIntent();
-    setStep("DATE");
     setBusy(true);
     try {
-      setDateOptions(await requestDateOptions(id));
+      const dates = await requestDateOptions(id);
+      if (dateRequestVersion.current === requestVersion) {
+        setDateOptions(dates);
+      }
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível buscar as próximas datas.",
-      );
+      if (dateRequestVersion.current === requestVersion) {
+        setError(cause instanceof Error ? cause.message : "Não foi possível buscar as próximas datas.");
+      }
     } finally {
-      setBusy(false);
+      if (dateRequestVersion.current === requestVersion) {
+        setBusy(false);
+      }
     }
   }
 
@@ -165,51 +162,33 @@ export function PublicServiceCatalog({
     setStep("TIME");
     setBusy(true);
     try {
-      const params = new URLSearchParams({
-        serviceId: service.id,
-        localDate: date,
-      });
-      const response = await fetch(`/api/public/availability?${params}`, {
-        cache: "no-store",
-      });
-      const body = await response.json() as {
+      const params = new URLSearchParams({ serviceId: service.id, localDate: date });
+      const response = await fetch(`/api/public/availability?${params}`, { cache: "no-store" });
+      const body = (await response.json()) as {
         availability?: { slots: Slot[] };
         error?: { message: string };
       };
       if (!response.ok || !body.availability) {
-        throw new Error(
-          body.error?.message ?? "Não foi possível buscar os horários.",
-        );
+        throw new Error(body.error?.message ?? "Não foi possível buscar os horários.");
       }
       if (body.availability.slots.length > 0) {
         setSlots(body.availability.slots);
         return;
       }
-
       const refreshedDates = await requestDateOptions(service.id);
       setDateOptions(refreshedDates);
-      const refreshedSelection = refreshedDates.find(
-        (item) => item.localDate === date,
-      );
+      const refreshedSelection = refreshedDates.find((item) => item.localDate === date);
       setDateNotice({
         unavailableDate: date,
         status:
-          refreshedSelection?.status === "NOT_WORKING" ||
-          refreshedSelection?.status === "TOO_SOON"
+          refreshedSelection?.status === "NOT_WORKING" || refreshedSelection?.status === "TOO_SOON"
             ? refreshedSelection.status
             : "FULLY_BOOKED",
-        nextDate:
-          refreshedDates.find(
-            (item) => item.status === "AVAILABLE" && item.localDate > date,
-          ) ?? null,
+        nextDate: refreshedDates.find((item) => item.status === "AVAILABLE" && item.localDate > date) ?? null,
       });
       setStep("DATE");
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível buscar os horários.",
-      );
+      setError(cause instanceof Error ? cause.message : "Não foi possível buscar os horários.");
     } finally {
       setBusy(false);
     }
@@ -243,7 +222,7 @@ export function PublicServiceCatalog({
           },
         }),
       });
-      const body = await response.json() as {
+      const body = (await response.json()) as {
         booking?: Confirmation;
         error?: { code: string; message: string };
       };
@@ -253,13 +232,10 @@ export function PublicServiceCatalog({
           await loadSlotsForDate(localDate);
         }
         throw new Error(
-          body.error?.message ??
-            "Não foi possível confirmar. Seu agendamento ainda não foi criado.",
+          body.error?.message ?? "Não foi possível confirmar. Seu agendamento ainda não foi criado.",
         );
       }
-      const managementPath = await establishManagementAccess(
-        body.booking.managementLink,
-      );
+      const managementPath = await establishManagementAccess(body.booking.managementLink);
       setManagementAccessSaved(Boolean(managementPath));
       setConfirmation({
         ...body.booking,
@@ -268,371 +244,630 @@ export function PublicServiceCatalog({
       setStep("DONE");
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível confirmar. Seu agendamento ainda não foi criado.",
+        cause instanceof Error ? cause.message : "Não foi possível confirmar. Seu agendamento ainda não foi criado.",
       );
     } finally {
       setBusy(false);
     }
   }
 
+  const formattedDate = localDate ? formatLongDate(localDate) : null;
+  const weekdayLabel = localDate ? formatWeekday(localDate) : null;
+  const dayNumber = localDate ? localDate.split("-")[2] ?? "" : "";
+  const monthLabel = localDate ? formatMonth(localDate) : null;
+  const isCustomerValid = customerName.trim().length >= 2 && whatsappE164.trim().length >= 8;
+
   return (
-    <main className="mx-auto min-h-screen max-w-2xl px-5 py-8 sm:px-8 sm:py-14">
-      <header className="border-b border-[var(--border)] pb-6">
-        <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
-          {business.publicName ?? "Agendamento"}
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          {step === "DONE" ? "Agendamento confirmado" : "Agende seu horário"}
-        </h1>
-        {business.publicDescription && step === "SERVICE" ? (
-          <p className="mt-3 leading-7 text-[var(--muted)]">
-            {business.publicDescription}
-          </p>
-        ) : null}
-      </header>
+    <div className="public-booking-v2" style={{ backgroundColor: "var(--v2-canvas)", minHeight: "100vh" }}>
+      {/* ── STEP: SERVICE ─────────────────────────────────────────────────── */}
+      {step === "SERVICE" && (
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-8 sm:pt-12 sm:pb-20">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-16 items-start">
+            {/* Left Brand Column */}
+            <section className="lg:col-span-5 lg:sticky lg:top-14 mb-8 lg:mb-0">
+              <span
+                className="block font-semibold uppercase text-[11px] tracking-[0.24em]"
+                style={{ color: "var(--v2-text-tertiary)" }}
+              >
+                {business.publicName ?? "Edmar Barberia"}
+              </span>
 
-      {step !== "DONE" ? <Progress step={step} /> : null}
-      {step === "SERVICE" && deviceAppointments.length > 0 ? (
-        <section className="mt-6 border-l-4 border-[var(--accent)] bg-[var(--surface)] p-5">
-          <h2 className="text-lg font-semibold">Seus agendamentos neste dispositivo</h2>
-          <ul className="mt-3 divide-y divide-[var(--border)]">
-            {deviceAppointments.map((item) => <li key={item.appointmentId} className="py-3">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm leading-6"><strong>{item.serviceName}</strong><br />{formatDate(item.localDate)} · {item.localTime}</p>
-                <AppointmentStatusIndicator status={item.status} />
-              </div>
-              <Link href={`/manage/${item.handle}`} className="mt-2 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4">Ver agendamento</Link>
-            </li>)}
-          </ul>
-          <Link
-            href="/manage"
-            className="mt-3 inline-flex min-h-11 items-center font-semibold text-[var(--accent)] underline underline-offset-4"
-          >
-            Ver todos neste dispositivo
-          </Link>
-        </section>
-      ) : null}
-      {error ? (
-        <p
-          role="alert"
-          className="mt-5 border-l-4 border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
-        >
-          {error}
-        </p>
-      ) : null}
+              <h1
+                className="mt-3 font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl leading-[1.08]"
+                style={{ color: "var(--v2-text-display)" }}
+              >
+                Agende seu horário.
+              </h1>
 
-      {step === "SERVICE" ? (
-        <section className="py-7">
-          <h2 className="text-xl font-semibold">Escolha um serviço</h2>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Toque no serviço para ver as próximas datas.
-          </p>
-          {services.length === 0 ? (
-            <h2 className="mt-4 text-lg font-semibold">
-              Nenhum serviço disponível no momento.
-            </h2>
-          ) : (
-            <ul className="mt-4 border-y border-[var(--border)] divide-y divide-[var(--border)]">
-              {services.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => void chooseService(item.id)}
-                    className="group flex min-h-20 w-full items-center justify-between gap-4 py-4 text-left"
-                  >
-                    <span>
-                      <h3 className="font-semibold">{item.name}</h3>
-                      <span className="mt-1 block text-sm text-[var(--muted)]">
-                        {item.durationMinutes} min · {formatMinorUnits(item.priceMinor, item.currencyCode)}
-                      </span>
-                      {item.description ? (
-                        <span className="mt-1 block text-sm text-[var(--muted)]">
-                          {item.description}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="shrink-0 font-semibold text-[var(--accent)] group-focus-visible:underline">
-                      Escolher <span aria-hidden="true">→</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-
-      {step === "DATE" && service ? (
-        <section className="py-7">
-          <Summary service={service} />
-          <h2 className="mt-6 text-xl font-semibold">
-            Próximas datas disponíveis
-          </h2>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Mostramos apenas dias em que este atendimento ainda cabe na agenda.
-          </p>
-          {dateNotice ? (
-            <div
-              aria-live="polite"
-              className="mt-5 border-l-4 border-[var(--accent)] bg-[var(--surface)] p-4"
-            >
-              <p className="font-semibold">
-                {dateNotice.status === "NOT_WORKING"
-                  ? `O negócio não atende em ${formatLongDate(dateNotice.unavailableDate)}.`
-                  : dateNotice.status === "TOO_SOON"
-                    ? `Esta data não atende à antecedência mínima: ${formatLongDate(dateNotice.unavailableDate)}.`
-                    : `Não restam horários em ${formatLongDate(dateNotice.unavailableDate)}.`}
-              </p>
-              {dateNotice.nextDate ? (
-                <>
-                  <p className="mt-1 text-sm text-[var(--muted)]">
-                    Próxima disponibilidade: {formatLongDate(dateNotice.nextDate.localDate)}.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void loadSlotsForDate(dateNotice.nextDate!.localDate)}
-                    className="mt-3 min-h-12 font-semibold text-[var(--accent)] underline underline-offset-4"
-                  >
-                    Ver próxima disponibilidade
-                  </button>
-                </>
+              {business.publicDescription ? (
+                <p className="mt-3 text-sm sm:text-base leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
+                  {business.publicDescription}
+                </p>
               ) : (
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  Escolha outra data disponível abaixo.
+                <p className="mt-3 text-sm sm:text-base leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
+                  Escolha o atendimento desejado. Atendimento com horário marcado e pontualidade rigorosa.
                 </p>
               )}
-            </div>
-          ) : null}
-          {busy ? (
-            <p aria-live="polite" className="mt-5 text-[var(--muted)]">
-              Buscando as próximas datas…
-            </p>
-          ) : null}
-          {!busy && availableDates.length === 0 ? (
-            <div className="mt-5 bg-[var(--surface)] p-4">
-              <p className="font-semibold">
-                {hasWorkingDate
-                  ? "Os dias de atendimento estão sem horários livres neste período."
-                  : "O negócio não atende nos dias deste período."}
-              </p>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                Tente outro serviço ou volte mais tarde.
-              </p>
-            </div>
-          ) : null}
-          {availableDates.length > 0 ? (
-            <ul className="mt-5 space-y-3">
-              {availableDates.slice(0, visibleDateCount).map((date) => (
-                <li key={date.localDate}>
+
+              <div className="mt-6">
+                <BookingProgress step={step} />
+              </div>
+            </section>
+
+            {/* Right Service Selection */}
+            <section className="lg:col-span-7 space-y-3" aria-label="Escolha de serviço">
+              {deviceAppointments.length > 0 && (
+                <aside
+                  className="mb-4 rounded-2xl border p-4"
+                  style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)" }}
+                >
+                  <h2
+                    className="block font-bold uppercase mb-2 text-[10px] tracking-[0.22em]"
+                    style={{ color: "var(--v2-text-tertiary)" }}
+                  >
+                    Seus agendamentos neste dispositivo
+                  </h2>
+                  <ul className="space-y-2">
+                    {deviceAppointments.map((item) => (
+                      <li key={item.appointmentId}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <span className="text-sm font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                              {item.serviceName}
+                            </span>
+                            <span className="block text-xs font-tabular" style={{ color: "var(--v2-text-muted)" }}>
+                              {formatShortDate(item.localDate)} · {item.localTime}
+                            </span>
+                          </div>
+                          <Link
+                            href={`/manage/${item.handle}`}
+                            aria-label="Ver agendamento"
+                            className="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold"
+                            style={{ color: "var(--v2-accent)" }}
+                          >
+                            Ver agendamento →
+                          </Link>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/manage"
+                    className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold"
+                    style={{ color: "var(--v2-accent)" }}
+                  >
+                    Ver todos neste dispositivo →
+                  </Link>
+                </aside>
+              )}
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border-l-4 p-4 text-sm"
+                  style={{ borderColor: "var(--v2-danger)", backgroundColor: "var(--v2-surface)", color: "var(--v2-danger)" }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <ServiceSelector
+                services={services}
+                selectedServiceId={serviceId}
+                loadingServiceId={busy ? serviceId : null}
+                onSelect={(id) => void chooseService(id)}
+              />
+
+              {serviceId && (
+                <div
+                  className="hidden lg:flex items-center justify-between pt-6 border-t"
+                  style={{ borderColor: "var(--v2-border)" }}
+                >
+                  <span className="text-xs" style={{ color: "var(--v2-text-muted)" }}>
+                    Escolhido:{" "}
+                    <span className="font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                      {service?.name}
+                    </span>{" "}
+                    ({service ? formatMinorUnits(service.priceMinor, service.currencyCode) : ""})
+                  </span>
                   <button
                     type="button"
-                    aria-label={`Escolher ${formatLongDate(date.localDate)}`}
-                    onClick={() => void loadSlotsForDate(date.localDate)}
-                    className="flex min-h-16 w-full items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left"
+                    onClick={() => setStep("DATE")}
+                    disabled={Boolean(error)}
+                    className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl px-7 text-xs font-semibold text-white disabled:opacity-40"
+                    style={{ backgroundColor: "var(--v2-accent)" }}
                   >
-                    <span className="font-semibold">
-                      {formatLongDate(date.localDate)}
-                    </span>
-                    <span className="shrink-0 text-right text-sm text-[var(--muted)]">
-                      a partir de {date.firstAvailableLocalTime}
-                      <span className="block">
-                        {date.availableSlotCount} {date.availableSlotCount === 1 ? "horário" : "horários"}
-                      </span>
-                    </span>
+                    Continuar para datas →
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {visibleDateCount < availableDates.length ? (
-            <button
-              type="button"
-              onClick={() => setVisibleDateCount((count) => count + 6)}
-              className="mt-5 min-h-12 font-semibold text-[var(--accent)] underline underline-offset-4"
-            >
-              Mostrar mais datas
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              setStep("SERVICE");
-            }}
-            className="mt-7 min-h-12 rounded-lg border border-[var(--border)] px-5"
-          >
-            Voltar aos serviços
-          </button>
-        </section>
-      ) : null}
-
-      {step === "TIME" && service ? (
-        <section className="py-7">
-          <Summary service={service} date={localDate} />
-          <h2 className="mt-6 text-xl font-semibold">Escolha o horário</h2>
-          {busy ? (
-            <p aria-live="polite" className="mt-4 text-[var(--muted)]">
-              Carregando horários…
-            </p>
-          ) : null}
-          {!busy && slots.length > 0 ? (
-            <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
-              {slots.map((slot) => (
-                <button
-                  type="button"
-                  key={slot.startAtUtc}
-                  onClick={() => {
-                    setLocalTime(slot.startLocalTime);
-                    resetIntent();
-                  }}
-                  aria-pressed={localTime === slot.startLocalTime}
-                  className={`min-h-12 rounded-lg border px-3 font-semibold ${
-                    localTime === slot.startLocalTime
-                      ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                      : "border-[var(--border)] bg-[var(--surface)]"
-                  }`}
-                >
-                  {slot.startLocalTime}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {!busy && slots.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => void loadSlotsForDate(localDate)}
-              className="mt-5 min-h-12 font-semibold text-[var(--accent)] underline underline-offset-4"
-            >
-              Tentar carregar novamente
-            </button>
-          ) : null}
-          <Actions
-            back={() => {
-              setError("");
-              setStep("DATE");
-            }}
-            next={() => setStep("CUSTOMER")}
-            label="Continuar"
-            disabled={busy || !localTime}
-          />
-        </section>
-      ) : null}
-
-      {step === "CUSTOMER" && service ? (
-        <section className="py-7">
-          <Summary service={service} date={localDate} time={localTime} />
-          <h2 className="mt-6 text-xl font-semibold">Seus dados</h2>
-          <label className="mt-4 block text-sm font-medium">
-            Nome
-            <input
-              value={customerName}
-              onChange={(event) => {
-                setCustomerName(event.target.value);
-                resetIntent();
-              }}
-              className="mt-2 min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3"
-            />
-          </label>
-          <label className="mt-4 block text-sm font-medium">
-            WhatsApp
-            <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="(61) 99440-2561"
-              maxLength={16}
-              value={whatsappE164}
-              onChange={(event) => {
-                setWhatsappE164(maskBrazilianWhatsappInput(event.target.value));
-                setWhatsappError("");
-                resetIntent();
-              }}
-              aria-describedby="whatsapp-help whatsapp-error"
-              aria-invalid={whatsappError ? true : undefined}
-              className="mt-2 min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3"
-            />
-          </label>
-          <p id="whatsapp-help" className="mt-2 text-sm text-[var(--muted)]">
-            Digite seu WhatsApp com DDD.
-          </p>
-          {whatsappError ? (
-            <p id="whatsapp-error" className="mt-2 text-sm text-[var(--danger)]" role="alert">
-              {whatsappError}
-            </p>
-          ) : null}
-          <p className="mt-3 text-sm text-[var(--muted)]">
-            Usaremos seu nome e WhatsApp para identificar e gerenciar este agendamento.
-          </p>
-          <Actions
-            back={() => setStep("TIME")}
-            next={continueToReview}
-            label="Revisar"
-            disabled={customerName.trim().length < 2 || whatsappE164.trim().length < 8}
-          />
-        </section>
-      ) : null}
-
-      {step === "REVIEW" && service ? (
-        <section className="py-7">
-          <h2 className="text-xl font-semibold">Revise sua reserva</h2>
-          <div className="mt-4 space-y-2 rounded-xl bg-[var(--surface)] p-5">
-            <p><strong>{service.name}</strong></p>
-            <p>{formatDate(localDate)} às {localTime}</p>
-            <p>
-              {service.durationMinutes} min · {formatMinorUnits(service.priceMinor, service.currencyCode)}
-            </p>
-            <p>{customerName}</p>
-            <p>{whatsappE164}</p>
+                </div>
+              )}
+            </section>
           </div>
-          <Actions
-            back={() => setStep("CUSTOMER")}
-            next={() => void confirm()}
-            label={busy ? "Confirmando…" : "Confirmar agendamento"}
-            disabled={busy}
-          />
-        </section>
-      ) : null}
 
-      {step === "DONE" && confirmation ? (
-        <section className="py-8">
-          <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
-            Confirmado
-          </p>
-          <div className="rounded-xl bg-[var(--surface)] p-6">
-            <p className="text-2xl font-semibold">
-              {formatDate(confirmation.appointment.localDate)} às {confirmation.appointment.localTime}
-            </p>
-            <p className="mt-3">{confirmation.appointment.serviceName}</p>
-            <p className="mt-1 text-[var(--muted)]">
-              {confirmation.appointment.durationMinutes} min · {formatMinorUnits(confirmation.appointment.priceMinor, confirmation.appointment.currencyCode)}
-            </p>
-            <p className="mt-4 font-semibold">
-              {confirmation.appointment.customerName}
-            </p>
-            {confirmation.appointment.customerWhatsapp ? (
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                {formatBrazilianWhatsapp(confirmation.appointment.customerWhatsapp)}
+          {serviceId && (
+            <BookingStickyAction
+              label="SERVIÇO"
+              summary={`${service?.name ?? ""} · ${formatMinorUnits(service?.priceMinor ?? 0, service?.currencyCode ?? "BRL")}`}
+              busy={false}
+              disabled={Boolean(error)}
+              onContinue={() => setStep("DATE")}
+              ctaLabel="Continuar →"
+            />
+          )}
+        </main>
+      )}
+
+      {/* ── STEP: DATE ────────────────────────────────────────────────────── */}
+      {step === "DATE" && service && (
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-8 sm:pt-12 sm:pb-20">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-16 items-start">
+            {/* Left Context Column */}
+            <section className="lg:col-span-5 lg:sticky lg:top-14 mb-8 lg:mb-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("SERVICE");
+                }}
+                className="text-xs mb-2 block"
+                style={{ color: "var(--v2-text-muted)" }}
+              >
+                ← Alterar serviço
+              </button>
+
+              <span
+                className="block font-semibold uppercase text-[11px] tracking-[0.24em]"
+                style={{ color: "var(--v2-text-tertiary)" }}
+              >
+                {business.publicName ?? "Edmar Barberia"}
+              </span>
+
+              <h1
+                className="mt-3 font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl leading-[1.08]"
+                style={{ color: "var(--v2-text-display)" }}
+              >
+                Quando você quer vir?
+              </h1>
+
+              <p className="mt-2 text-sm sm:text-base leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
+                Mostramos apenas as datas em que este atendimento ainda cabe na agenda.
               </p>
-            ) : null}
+
+              <div
+                className="mt-4 rounded-xl border p-3"
+                style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)" }}
+              >
+                <span
+                  className="block font-semibold text-xs uppercase mb-0.5 tracking-[0.18em]"
+                  style={{ color: "var(--v2-text-tertiary)" }}
+                >
+                  Serviço Escolhido
+                </span>
+                <span className="text-sm font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                  {service.name} · <span className="font-tabular">{formatMinorUnits(service.priceMinor, service.currencyCode)}</span>{" "}
+                  ({service.durationMinutes} min)
+                </span>
+              </div>
+
+              <div className="mt-6">
+                <BookingProgress step={step} />
+              </div>
+            </section>
+
+            {/* Right Date Selection */}
+            <section className="lg:col-span-7 space-y-3" aria-label="Seleção de data">
+              {dateNotice && (
+                <div
+                  aria-live="polite"
+                  className="rounded-2xl border-l-4 p-4 text-sm"
+                  style={{ borderColor: "var(--v2-accent)", backgroundColor: "var(--v2-surface)" }}
+                >
+                  <p className="font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                    {dateNotice.status === "NOT_WORKING"
+                      ? `O negócio não atende em ${formatLongDate(dateNotice.unavailableDate)}.`
+                      : dateNotice.status === "TOO_SOON"
+                        ? "Esta data não atende à antecedência mínima."
+                        : `Não restam horários em ${formatLongDate(dateNotice.unavailableDate)}.`}
+                  </p>
+                  {dateNotice.nextDate ? (
+                    <>
+                      <p className="mt-1 text-xs" style={{ color: "var(--v2-text-muted)" }}>
+                        Próxima disponibilidade: {formatLongDate(dateNotice.nextDate.localDate)}.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void loadSlotsForDate(dateNotice.nextDate!.localDate)}
+                        className="mt-2 text-xs font-semibold underline underline-offset-2"
+                        style={{ color: "var(--v2-accent)" }}
+                      >
+                        Ver próxima disponibilidade →
+                      </button>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-xs" style={{ color: "var(--v2-text-muted)" }}>
+                      Escolha outra data disponível abaixo.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border-l-4 p-4 text-sm"
+                  style={{ borderColor: "var(--v2-danger)", backgroundColor: "var(--v2-surface)", color: "var(--v2-danger)" }}
+                >
+                  {error}
+                </div>
+              )}
+
+              {busy && <BookingSkeleton variant="dates" />}
+
+              {!busy && availableDates.length === 0 && (
+                <div
+                  className="rounded-2xl border p-8 text-center"
+                  style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)" }}
+                >
+                  <p className="font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                    {hasWorkingDate
+                      ? "Os dias de atendimento estão sem horários livres neste período."
+                      : "O negócio não atende nos dias deste período."}
+                  </p>
+                  <p className="mt-1 text-sm" style={{ color: "var(--v2-text-muted)" }}>
+                    Tente outro serviço ou volte mais tarde.
+                  </p>
+                </div>
+              )}
+
+              {!busy && availableDates.length > 0 && (
+                <DateAvailabilitySelector
+                  dates={availableDates}
+                  visibleCount={visibleDateCount}
+                  onSelect={(d) => void loadSlotsForDate(d)}
+                  onShowMore={() => setVisibleDateCount((n) => n + 6)}
+                />
+              )}
+            </section>
           </div>
-          <a
-            href={confirmation.managementLink}
-            rel="noreferrer"
-            className="mt-6 flex min-h-12 items-center justify-center rounded-lg bg-[var(--accent)] px-5 font-semibold text-white"
-          >
-            Gerenciar agendamento
-          </a>
-          <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
-            {managementAccessSaved
-              ? "Acesso seguro salvo neste navegador por alguns minutos. Você pode recarregar esta página sem perder a confirmação."
-              : "Guarde este acesso e não o compartilhe."} Por enquanto, a área
-            de gerenciamento permite somente consultar os dados da reserva.
-          </p>
-        </section>
-      ) : null}
-    </main>
+        </main>
+      )}
+
+      {/* ── STEP: TIME ────────────────────────────────────────────────────── */}
+      {step === "TIME" && service && (
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-8 sm:pt-12 sm:pb-20">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-16 items-start">
+            {/* Left Context */}
+            <section className="lg:col-span-5 lg:sticky lg:top-14 mb-8 lg:mb-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("DATE");
+                }}
+                className="text-xs mb-2 block"
+                style={{ color: "var(--v2-text-muted)" }}
+              >
+                ← Alterar data ({localDate ? formatShortDate(localDate) : ""})
+              </button>
+
+              <span
+                className="block font-semibold uppercase text-[11px] tracking-[0.24em]"
+                style={{ color: "var(--v2-text-tertiary)" }}
+              >
+                {business.publicName ?? "Edmar Barberia"}
+              </span>
+
+              <h1
+                aria-label="Escolha o horário"
+                className="mt-3 font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl leading-[1.08]"
+                style={{ color: "var(--v2-text-display)" }}
+              >
+                Escolha um horário.
+              </h1>
+
+              {formattedDate && (
+                <p className="mt-2 text-sm sm:text-base leading-relaxed capitalize" style={{ color: "var(--v2-text-muted)" }}>
+                  {formattedDate}. Pontualidade rigorosa.
+                </p>
+              )}
+
+              <div
+                className="mt-4 rounded-xl border p-3"
+                style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)" }}
+              >
+                <span className="font-semibold text-sm" style={{ color: "var(--v2-text-display)" }}>
+                  {service.name} · <span className="font-tabular">{formatMinorUnits(service.priceMinor, service.currencyCode)}</span>
+                </span>
+                <span className="block text-xs mt-0.5" style={{ color: "var(--v2-text-muted)" }}>
+                  Duração: {service.durationMinutes} minutos
+                </span>
+              </div>
+
+              <div className="mt-6">
+                <BookingProgress step={step} />
+              </div>
+            </section>
+
+            {/* Right Time Grid */}
+            <section className="lg:col-span-7 space-y-8" aria-label="Seleção de horário">
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border-l-4 p-4 text-sm"
+                  style={{ borderColor: "var(--v2-danger)", backgroundColor: "var(--v2-surface)", color: "var(--v2-danger)" }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <TimeSlotGrid
+                slots={slots}
+                selectedTime={localTime}
+                loading={busy}
+                onSelect={(t) => {
+                  setLocalTime(t);
+                  resetIntent();
+                }}
+              />
+
+              {!busy && slots.length > 0 && (
+                <div
+                  className="hidden lg:flex items-center justify-between pt-6 border-t"
+                  style={{ borderColor: "var(--v2-border)" }}
+                >
+                  <span className="text-xs" style={{ color: "var(--v2-text-muted)" }}>
+                    {localTime ? (
+                      <>
+                        Horário: <strong style={{ color: "var(--v2-text-display)" }}>{localTime}</strong> · {weekdayLabel},{" "}
+                        {dayNumber}/{monthLabel?.slice(0, 3)}
+                      </>
+                    ) : (
+                      "Selecione um horário para continuar."
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!localTime}
+                    onClick={() => setStep("CUSTOMER")}
+                    className="v2-pressable inline-flex h-11 items-center justify-center rounded-xl px-7 text-xs font-semibold text-white disabled:opacity-40"
+                    style={{ backgroundColor: "var(--v2-accent)" }}
+                  >
+                    Continuar para seus dados →
+                  </button>
+                </div>
+              )}
+
+              {!busy && slots.length === 0 && !error && (
+                <div className="text-sm" style={{ color: "var(--v2-text-muted)" }}>
+                  <button
+                    type="button"
+                    onClick={() => void loadSlotsForDate(localDate)}
+                    className="font-semibold underline underline-offset-2"
+                    style={{ color: "var(--v2-accent)" }}
+                  >
+                    Tentar carregar novamente
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {localTime && (
+            <BookingStickyAction
+              label="HORÁRIO SELECIONADO"
+              summary={`${localTime} · ${weekdayLabel ?? ""}, ${dayNumber}/${monthLabel?.slice(0, 3) ?? ""}`}
+              busy={busy}
+              onContinue={() => setStep("CUSTOMER")}
+              ctaLabel="Continuar →"
+            />
+          )}
+          {!localTime && (
+            <BookingStickyAction
+              label="HORÁRIO"
+              summary="Selecione um horário acima"
+              busy={busy}
+            />
+          )}
+        </main>
+      )}
+
+      {/* ── STEP: CUSTOMER ────────────────────────────────────────────────── */}
+      {step === "CUSTOMER" && service && (
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-8 sm:pt-12 sm:pb-20">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-16 items-start">
+            {/* Left Context */}
+            <section className="lg:col-span-5 lg:sticky lg:top-14 mb-8 lg:mb-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("TIME");
+                }}
+                className="text-xs mb-2 block"
+                style={{ color: "var(--v2-text-muted)" }}
+              >
+                ← Alterar horário ({localTime})
+              </button>
+
+              <span
+                className="block font-semibold uppercase text-[11px] tracking-[0.24em]"
+                style={{ color: "var(--v2-text-tertiary)" }}
+              >
+                {business.publicName ?? "Edmar Barberia"}
+              </span>
+
+              <h1
+                className="mt-3 font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl leading-[1.08]"
+                style={{ color: "var(--v2-text-display)" }}
+              >
+                Seus dados.
+              </h1>
+
+              <p className="mt-2 text-sm sm:text-base leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
+                Informe como devemos te chamar e o número para confirmação.
+              </p>
+
+              <div
+                className="mt-4 rounded-xl border p-3"
+                style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)" }}
+              >
+                <span className="font-semibold text-sm" style={{ color: "var(--v2-text-display)" }}>
+                  {service.name} · <span className="font-tabular">{formatMinorUnits(service.priceMinor, service.currencyCode)}</span>
+                </span>
+                <span className="block text-xs mt-0.5 font-tabular" style={{ color: "var(--v2-text-muted)" }}>
+                  {formattedDate} às {localTime}
+                </span>
+              </div>
+
+              <div className="mt-6">
+                <BookingProgress step={step} />
+              </div>
+            </section>
+
+            {/* Right Form */}
+            <section className="lg:col-span-7">
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border-l-4 p-4 text-sm mb-4"
+                  style={{ borderColor: "var(--v2-danger)", backgroundColor: "var(--v2-surface)", color: "var(--v2-danger)" }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <CustomerDetails
+                customerName={customerName}
+                whatsappE164={whatsappE164}
+                whatsappError={whatsappError}
+                onNameChange={(name) => {
+                  setCustomerName(name);
+                  resetIntent();
+                }}
+                onWhatsappChange={(raw) => {
+                  setWhatsappE164(maskBrazilianWhatsappInput(raw));
+                  setWhatsappError("");
+                  resetIntent();
+                }}
+                onSubmit={continueToReview}
+                isValid={isCustomerValid}
+              />
+            </section>
+          </div>
+
+          <BookingStickyAction
+            label="CLIENTE"
+            summary={customerName || "Informe seus dados"}
+            busy={false}
+            onContinue={continueToReview}
+            ctaLabel="Revisar →"
+            disabled={!isCustomerValid}
+          />
+        </main>
+      )}
+
+      {/* ── STEP: REVIEW ──────────────────────────────────────────────────── */}
+      {step === "REVIEW" && service && (
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-8 sm:pt-12 sm:pb-20">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-16 items-start">
+            {/* Left Context */}
+            <section className="lg:col-span-5 lg:sticky lg:top-14 mb-8 lg:mb-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("CUSTOMER");
+                }}
+                className="text-xs mb-2 block"
+                style={{ color: "var(--v2-text-muted)" }}
+              >
+                ← Alterar dados de contato
+              </button>
+
+              <span
+                className="block font-semibold uppercase text-[11px] tracking-[0.24em]"
+                style={{ color: "var(--v2-text-tertiary)" }}
+              >
+                {business.publicName ?? "Edmar Barberia"}
+              </span>
+
+              <h1
+                className="mt-3 font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl leading-[1.08]"
+                style={{ color: "var(--v2-text-display)" }}
+              >
+                Confira seu horário.
+              </h1>
+
+              <p className="mt-2 text-sm sm:text-base leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
+                Revise as informações antes de confirmar. O pagamento é realizado diretamente no estabelecimento.
+              </p>
+
+              <div className="mt-6">
+                <BookingProgress step={step} />
+              </div>
+            </section>
+
+            {/* Right Review Card */}
+            <section className="lg:col-span-7">
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border-l-4 p-4 text-sm mb-4"
+                  style={{ borderColor: "var(--v2-danger)", backgroundColor: "var(--v2-surface)", color: "var(--v2-danger)" }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <BookingReview
+                service={service}
+                localDate={localDate}
+                localTime={localTime}
+                customerName={customerName}
+                whatsappE164={whatsappE164}
+                onEditService={() => {
+                  setStep("SERVICE");
+                  setError("");
+                }}
+                onEditDate={() => {
+                  setStep("DATE");
+                  setError("");
+                }}
+                onEditCustomer={() => {
+                  setStep("CUSTOMER");
+                  setError("");
+                }}
+                onConfirm={() => void confirm()}
+                busy={busy}
+              />
+            </section>
+          </div>
+
+          <BookingStickyAction
+            label="TOTAL NO LOCAL"
+            summary={formatMinorUnits(service.priceMinor, service.currencyCode)}
+            busy={busy}
+            onContinue={() => void confirm()}
+            ctaLabel={busy ? "Confirmando…" : "Confirmar agendamento →"}
+          />
+        </main>
+      )}
+
+      {/* ── STEP: DONE ────────────────────────────────────────────────────── */}
+      {step === "DONE" && confirmation && (
+        <BookingSuccess
+          confirmation={confirmation}
+          managementAccessSaved={managementAccessSaved}
+          onNewBooking={() => {
+            setStep("SERVICE");
+            setServiceId("");
+            setConfirmation(null);
+            setError("");
+          }}
+          businessName={business.publicName}
+        />
+      )}
+    </div>
   );
 }
 
@@ -640,122 +875,17 @@ export async function establishManagementAccess(
   managementLink: string,
   fetcher: typeof fetch = fetch,
 ): Promise<string | null> {
-  const token = new URLSearchParams(new URL(managementLink).hash.slice(1)).get(
-    "token",
-  );
+  const token = new URLSearchParams(new URL(managementLink).hash.slice(1)).get("token");
   if (!token) return null;
-
   try {
     const response = await fetcher("/api/public/manage/exchange", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
     });
-    const body = await response.json() as { managementPath?: string };
+    const body = (await response.json()) as { managementPath?: string };
     return response.ok && body.managementPath ? body.managementPath : null;
   } catch {
     return null;
   }
-}
-
-const PROGRESS_STEPS = [
-  ["SERVICE", "Serviço"],
-  ["DATE", "Data"],
-  ["TIME", "Horário"],
-  ["CUSTOMER", "Dados"],
-  ["REVIEW", "Revisão"],
-] as const;
-
-function Progress({ step }: Readonly<{ step: Exclude<Step, "DONE"> }>) {
-  const currentIndex = PROGRESS_STEPS.findIndex(([value]) => value === step);
-  return (
-    <ol
-      aria-label="Progresso do agendamento"
-      className="mt-6 grid grid-cols-5 gap-1"
-    >
-      {PROGRESS_STEPS.map(([value, label], index) => {
-        const completed = index < currentIndex;
-        const current = value === step;
-        return (
-          <li
-            key={value}
-            aria-current={current ? "step" : undefined}
-            className={`border-t-2 pt-2 text-center text-[0.7rem] sm:text-xs ${
-              completed || current
-                ? "border-[var(--accent)] font-semibold text-[var(--foreground)]"
-                : "border-[var(--border)] text-[var(--muted)]"
-            }`}
-          >
-            <span aria-hidden="true" className="mb-1 block">
-              {completed ? "✓" : index + 1}
-            </span>
-            {label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Summary({
-  service,
-  date,
-  time,
-}: Readonly<{ service: ServiceView; date?: string; time?: string }>) {
-  return (
-    <div className="border-l-2 border-[var(--accent)] pl-4">
-      <strong>{service.name}</strong>
-      <p className="mt-1 text-sm text-[var(--muted)]">
-        {service.durationMinutes} min · {formatMinorUnits(service.priceMinor, service.currencyCode)}
-        {date ? ` · ${formatDate(date)}` : ""}
-        {time ? ` às ${time}` : ""}
-      </p>
-    </div>
-  );
-}
-
-function Actions({
-  back,
-  next,
-  label,
-  disabled,
-}: Readonly<{
-  back: () => void;
-  next: () => void;
-  label: string;
-  disabled?: boolean;
-}>) {
-  return (
-    <div className="mt-7 flex gap-3">
-      <button
-        type="button"
-        onClick={back}
-        className="min-h-12 rounded-lg border border-[var(--border)] px-5"
-      >
-        Voltar
-      </button>
-      <button
-        type="button"
-        onClick={next}
-        disabled={disabled}
-        className="min-h-12 flex-1 rounded-lg bg-[var(--accent)] px-5 font-semibold text-white disabled:opacity-50"
-      >
-        {label}
-      </button>
-    </div>
-  );
-}
-
-function formatDate(value: string) {
-  const [year, month, day] = value.split("-");
-  return day && month && year ? `${day}/${month}/${year}` : value;
-}
-
-function formatLongDate(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T12:00:00Z`));
 }

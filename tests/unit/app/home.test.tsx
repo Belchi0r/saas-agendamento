@@ -36,7 +36,7 @@ describe("public Service catalog", () => {
     expect(screen.getByRole("heading", { name: "Sessão essencial" })).toBeInTheDocument();
     expect(screen.getByText(/123,45/)).toBeInTheDocument();
     expect(screen.queryByText(/escolher data/i)).not.toBeInTheDocument();
-    expect(screen.getByText("Escolher")).toBeInTheDocument();
+    expect(screen.getByText("Selecionar →")).toBeInTheDocument();
   });
 
   it("opens the next available dates and loads times directly on date selection", async () => {
@@ -78,6 +78,7 @@ describe("public Service catalog", () => {
 
     renderCatalog();
     await user.click(screen.getByRole("button", { name: /Sessão essencial/ }));
+    await user.click(screen.getAllByRole("button", { name: /Continuar/ })[0]!);
 
     const dateButton = await screen.findByRole("button", {
       name: "Escolher terça-feira, 1 de setembro",
@@ -87,7 +88,7 @@ describe("public Service catalog", () => {
     expect(screen.getByText("Data").closest("li")).toHaveAttribute("aria-current", "step");
 
     await user.click(dateButton);
-    expect(await screen.findByRole("heading", { name: "Escolha o horário" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: /Escolha.*horário/i })).toBeVisible();
     expect(await screen.findByRole("button", { name: "09:00" })).toBeVisible();
     expect(screen.getByText("Horário").closest("li")).toHaveAttribute("aria-current", "step");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -128,6 +129,7 @@ describe("public Service catalog", () => {
 
     renderCatalog();
     await user.click(screen.getByRole("button", { name: /Sessão essencial/ }));
+    await user.click(screen.getAllByRole("button", { name: /Continuar/ })[0]!);
     await user.click(await screen.findByRole("button", {
       name: "Escolher segunda-feira, 31 de agosto",
     }));
@@ -139,7 +141,7 @@ describe("public Service catalog", () => {
       "Próxima disponibilidade: segunda-feira, 7 de setembro.",
     )).toBeVisible();
     expect(screen.getByRole("button", {
-      name: "Ver próxima disponibilidade",
+      name: /Ver próxima disponibilidade/,
     })).toBeVisible();
   });
 
