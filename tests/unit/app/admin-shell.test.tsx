@@ -61,7 +61,7 @@ describe("Admin Shell and Navigation (Phase C1)", () => {
     ).toBeInTheDocument();
   });
 
-  it("desktop topbar renders 4 canonical items, brand, and action + Novo agendamento", () => {
+  it("desktop topbar renders 4 canonical items, brand, and action + Agendar cliente", () => {
     mockUsePathname.mockReturnValue("/admin/agenda");
 
     render(<AdminTopBar businessName="Edmar Barberia" />);
@@ -78,12 +78,12 @@ describe("Admin Shell and Navigation (Phase C1)", () => {
     expect(linkNames).toContain("Agenda");
     expect(linkNames).toContain("Clientes");
     expect(linkNames).toContain("Menu");
-    expect(linkNames).toContain("+ Novo agendamento");
+    expect(linkNames).toContain("+ Agendar cliente");
 
     const agendaLink = screen.getByRole("link", { name: "Agenda" });
     expect(agendaLink).toHaveAttribute("aria-current", "page");
 
-    const newAppointmentLink = screen.getByRole("link", { name: "+ Novo agendamento" });
+    const newAppointmentLink = screen.getByRole("link", { name: "+ Agendar cliente" });
     expect(newAppointmentLink).toHaveAttribute("href", "/admin/agenda/novo");
   });
 
@@ -157,4 +157,3 @@ describe("Admin Shell and Navigation (Phase C1)", () => {
     expect(screen.queryByRole("link", { name: "Agenda" })).not.toBeInTheDocument();
   });
 });
-

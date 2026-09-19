@@ -80,6 +80,36 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await expect(page).toHaveURL(/\/admin\/login$/);
     await context.close();
   });
+
+  test("Hoje keeps its empty operational state usable at pilot viewports", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/admin/login");
+    await page.getByLabel("E-mail").fill("admin@example.test");
+    await page.getByLabel("Senha").fill("e2e-password-strong");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/admin\/servicos$/);
+
+    for (const viewport of [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 430, height: 932 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/admin/hoje");
+
+      await expect(page.getByRole("heading", { name: "Hoje" })).toBeVisible();
+      const cta = page.getByRole("link", { name: /agendar cliente/i }).last();
+      await expect(cta).toHaveAttribute("href", "/admin/agenda/novo");
+      await expect(page.getByText(/nenhum cliente no calendário de hoje/i)).toBeVisible();
+
+      const bounds = await cta.boundingBox();
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+  });
 });
 
 function nextMonday(){

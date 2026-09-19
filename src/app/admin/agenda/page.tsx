@@ -25,7 +25,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         <div className="text-center"><p className="font-semibold">{formatDate(localDate)}</p>{localDate !== today ? <Link className="text-sm text-[var(--accent)] underline" href={`/admin/agenda?date=${today}`}>Voltar para hoje</Link> : <p className="text-sm text-[var(--muted)]">Hoje</p>}</div>
         <Link aria-label="Próximo dia" className="min-h-11 rounded-md border border-[var(--border)] px-4 py-2" href={`/admin/agenda?date=${date.add({ days: 1 })}`}>→</Link>
       </div>
-      <Link href="/admin/agenda/novo" className="mt-6 flex min-h-12 items-center justify-center rounded-md bg-[var(--accent)] px-5 font-semibold text-white">Novo agendamento</Link>
+      <Link href="/admin/agenda/novo" className="mt-6 flex min-h-12 items-center justify-center rounded-md bg-[var(--accent)] px-5 font-semibold text-white">Agendar cliente</Link>
       <AppointmentList appointments={appointments} timezone={timezone} />
     </main>
   );

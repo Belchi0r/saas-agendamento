@@ -88,7 +88,7 @@ export function AdminTopBar({ businessName }: AdminTopBarProps) {
             href="/admin/agenda/novo"
             className="v2-pressable inline-flex items-center justify-center rounded-lg border border-[var(--v2-border)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--v2-text-display)] hover:border-[var(--v2-border-hover)] hover:bg-[var(--v2-surface-subtle)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)]"
           >
-            + Novo agendamento
+            + Agendar cliente
           </Link>
         </div>
       </div>
