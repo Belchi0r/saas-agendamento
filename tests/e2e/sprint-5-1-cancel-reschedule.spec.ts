@@ -45,12 +45,13 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
 
     await page.goto("/");
     await page.getByRole("button",{name:/Corte Sprint 5\.1/}).click();
+    await page.getByRole("button",{name:/Continuar/}).click();
     await page.getByRole("button",{name:`Escolher ${bookingDate.longLabel}`}).click();
     await page.getByRole("button",{name:"11:00",exact:true}).click();
-    await page.getByRole("button",{name:"Continuar",exact:true}).click();
-    await page.getByLabel("Nome",{exact:true}).fill("Cliente Capability");
-    await page.getByLabel("WhatsApp").fill("61994402564");
-    await page.getByRole("button",{name:"Revisar"}).click();
+    await page.getByRole("button",{name:/Continuar/}).click();
+    await page.getByLabel(/Nome/).fill("Cliente Capability");
+    await page.getByLabel(/WhatsApp/).fill("61994402564");
+    await page.getByRole("button",{name:/Revisar/}).click();
     await page.getByRole("button",{name:"Confirmar agendamento"}).click();
     await page.getByRole("link",{name:"Gerenciar agendamento"}).click();
     const capabilityBefore=(await page.context().cookies()).find((cookie)=>cookie.name.startsWith("booking_cap_"));

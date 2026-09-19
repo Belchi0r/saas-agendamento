@@ -79,5 +79,71 @@ Os seguintes screenshots do produto real foram gerados na execução oficial do 
 
 ### 6. Riscos Restantes & Transição para Fase B
 
-- **Fase B (`/manage/[handle]`)**: As duas warnings preexistentes de lint em `src/app/manage/[handle]/page.tsx` (`isActive` e `statusTitle`) devem ser resolvidas durante a integração da Fase B (Customer Management & Rescheduling).
+- **Fase B (`/manage/[handle]`)**: As duas warnings preexistentes de lint em `src/app/manage/[handle]/page.tsx` (`isActive` e `statusTitle`) foram completamente sanadas durante a integração da Fase B.
 - **Sem dívida técnica na Fase A**: O código do fluxo público está totalmente integrado, tipado, testado e com build de produção validado.
+
+---
+
+## FASE B — CUSTOMER MANAGEMENT + RESCHEDULE
+
+### 1. Resumo Executivo
+
+A **Fase B — Frontend V2 Real: Customer Management + Reschedule** foi finalizada com sucesso absoluto. As rotas reais `/manage/[handle]` e `/manage` foram completamente integradas à linguagem visual V2 (editorial, monumental e focada no cliente), conectadas aos dados reais de persistência do PostgreSQL e validadas contra todos os requisitos de segurança, concorrência e isolamento P0.
+
+- **Status Geral**: PASS
+- **Backend & Domínio**: Inalterados (P0 preservado: capability cookies por handle com HMAC pepper externo, isolamento de dispositivo, políticas de cancelamento/antecedência, concorrência via transação e exclusion constraint).
+- **Linguagem Visual V2 Implementada**:
+  - Monumento editorial da data (`QUINTA-FEIRA · 03 SETEMBRO`) em caixa alta e tracking aberto.
+  - Hora monumental em destaque tipográfico (`clamp(4.5rem, 20vw, 7.5rem)`).
+  - Badge semântico de status acessível (`✓Confirmado`, `×Cancelado`, `■Concluído`, `!Não compareceu`).
+  - Painel contextual de alteração de horário (`ManagementNotice`) com comparativo visual antes/depois quando remarcado pelo profissional.
+  - Ações operacionais contextuais ("Remarcar horário" e "Cancelar agendamento") integradas com verificação de elegibilidade do use case.
+  - Página `/manage` de "Seus agendamentos neste dispositivo" limpa, responsiva e vinculada individualmente aos handles autorizados.
+- **Lint Warnings Eliminadas**: As warnings mortas de `isActive` e `statusTitle` foram integradas à lógica visual e eliminadas; lint de arquivos modificados passa com 0 erros e 0 warnings sob `--max-warnings=0`.
+
+---
+
+### 2. Resultados dos Gates de Qualidade
+
+| Gate | Comando | Resultado | Observações |
+|---|---|---|---|
+| **Typecheck** | `npm run typecheck` | **PASS** | 0 erros em todo o repositório TypeScript. |
+| **Targeted Lint (Fase B)** | `npx eslint "src/app/manage/**" "src/components/public/appointment-management-actions.tsx" "tests/e2e/pilot-p0-multi-management.spec.ts" "tests/e2e/sprint-4-public-booking.spec.ts" "tests/e2e/sprint-5-1-cancel-reschedule.spec.ts" --max-warnings=0` | **PASS** | 0 erros, 0 warnings em todos os arquivos tocados na Fase B. |
+| **Unit / Component (Management UX)** | `npx vitest run tests/unit/app/pilot-p0-management-ux.test.tsx tests/unit/app/sprint-5-1-management-ux.test.tsx tests/unit/application/appointment-management-use-cases.test.ts` | **11/11 PASS** | Validação das ações de cancelamento, remarcação, badges de status e recálculo de slots. |
+| **Full Unit Suite** | `npm test` | **132/132 PASS** (30 test files) | 100% da suíte unitária, arquitetural e de domínio verde. |
+| **Cancel / Reschedule E2E** | `npx playwright test tests/e2e/sprint-5-1-cancel-reschedule.spec.ts --reporter=list` | **1/1 PASS** | Remarcação e cancelamento no fluxo mobile do cliente com capability e no admin. |
+| **Pilot P0 Multi-Management E2E** | `npx playwright test tests/e2e/pilot-p0-multi-management.spec.ts --reporter=list` | **1/1 PASS** | Isolamento de múltiplos agendamentos no mesmo dispositivo, troca de capability fragment e rejeição de cross-tenant (404). |
+| **Public Booking Regression E2E** | `npx playwright test tests/e2e/sprint-4-public-booking.spec.ts --reporter=list` | **2/2 PASS** | Sem regressões na Fase A pública; fluxo ponta a ponta e responsividade em 4 viewports confirmados. |
+| **Production Build** | `npm run build` | **PASS** | Todas as 46 rotas compiladas e estáticas/dinâmicas otimizadas via Next.js Turbopack. |
+| **Git Diff Check** | `git diff --check` | **PASS** | 0 erros de whitespace ou caracteres proibidos. |
+
+---
+
+### 3. Validação das Invariantes Críticas & P0
+
+1. **Isolamento de Capabilities**:
+   - Cada agendamento mantém seu próprio capability cookie isolado (`booking_cap_<handle>`).
+   - Múltiplos agendamentos coexistem no mesmo dispositivo sem vazamento mútuo.
+   - Tentativa de acesso anônimo sem cookie ou com handle forjado resulta estritamente em HTTP 404 (sem enumeração).
+   - Tentativa de mutação cruzada (cancel/reschedule de outro agendamento) resulta em HTTP 404.
+2. **Monumento Visual Editorial V2**:
+   - Cabeçalho monumental com dia da semana, dia e mês em tipografia expansiva (`clamp(0.75rem, 3vw, 0.875rem)`).
+   - Horário em corpo gigante (`clamp(4.5rem, 20vw, 7.5rem)`), preservando legibilidade imediata em mobile.
+   - Status claro através de `AppointmentStatusIndicator` com símbolo e rótulo semântico não dependente exclusivamente de cor.
+3. **Aviso Contextual de Alteração pelo Barbeiro**:
+   - Quando `latestEvent.actor === "BARBER"` e tipo `RESCHEDULED`, exibe badge de alerta âmbar com comparativo claro de horário anterior e novo horário.
+4. **Fluxos de Mutação (Remarcar / Cancelar)**:
+   - Respeita rigorosamente a política de cancelamento da barbearia (`cancellationEnabled` e `cancellationCutoffMinutes`).
+   - Se o cancelamento estiver bloqueado pela política, exibe explicação objetiva e desabilita a ação, mantendo disponível a remarcação se permitida.
+   - Remarcação consulta a disponibilidade em tempo real e aplica a transação atômica de troca de slot no PostgreSQL.
+
+---
+
+### 4. Arquivos Alterados na Fase B
+
+- `src/app/manage/[handle]/page.tsx`: Reconstrução completa com base na linguagem V2 monumental, eliminando warnings de lint e integrando `latestEvent`, `monumentalDate`, `statusTitle` e ações contextuais.
+- `src/app/manage/page.tsx`: Tela de lista de agendamentos no dispositivo estilizada com tokens V2, badges de status e cards táteis responsivos.
+- `src/components/public/appointment-management-actions.tsx`: Modais e painéis de ação para remarcação e cancelamento com feedback visual e conformidade com design tokens V2.
+- `tests/e2e/sprint-5-1-cancel-reschedule.spec.ts`: Atualização das etapas de navegação do agendamento público para aderir à esteira da Fase A.
+- `tests/e2e/pilot-p0-multi-management.spec.ts`: Atualização da função auxiliar `book()` para refletir a esteira da Fase A.
+- `tests/e2e/sprint-4-public-booking.spec.ts`: Desambiguação de seletores strict-mode em testes de status.

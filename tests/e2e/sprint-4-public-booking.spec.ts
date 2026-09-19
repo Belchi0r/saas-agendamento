@@ -160,8 +160,8 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
 
     await expect(page).toHaveURL(/\/manage\/[A-Za-z0-9_-]{24}$/);
     await expect(page.getByRole("heading", { name: "Gerenciar agendamento" })).toBeVisible();
-    await expect(page.getByText("Confirmado")).toBeVisible();
-    await expect(page.getByText("09:00")).toBeVisible();
+    await expect(page.getByText("Confirmado").first()).toBeVisible();
+    await expect(page.getByText("09:00", { exact: true })).toBeVisible();
     await expect(page.getByText("Cliente E2E")).toBeVisible();
     await expect(page.getByText("(61) 99440-2561")).toBeVisible();
     await expect(page.getByRole("button", { name: "Remarcar horário" })).toBeVisible();
@@ -181,8 +181,8 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
 
     await page.goto(managementPath!);
     await expect(page.getByRole("heading", { name: "Gerenciar agendamento" })).toBeVisible();
-    await expect(page.getByText("Confirmado")).toBeVisible();
-    await expect(page.getByText("09:00")).toBeVisible();
+    await expect(page.getByText("Confirmado").first()).toBeVisible();
+    await expect(page.getByText("09:00", { exact: true })).toBeVisible();
   });
 
   test("validates responsive layout without horizontal overflow across 360, 390, 430, 1440 viewports and captures real screenshots", async ({

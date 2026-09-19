@@ -130,12 +130,13 @@ async function configurePilot(page:Page) {
 async function book(page:Page,date:ReturnType<typeof nextMonday>,time:string,name:string,phone:string) {
   await page.goto("/");
   await page.getByRole("button",{name:/Serviço P0 multi/}).click();
+  await page.getByRole("button",{name:/Continuar/}).click();
   await page.getByRole("button",{name:`Escolher ${date.longLabel}`}).click();
   await page.getByRole("button",{name:time,exact:true}).click();
-  await page.getByRole("button",{name:"Continuar",exact:true}).click();
-  await page.getByLabel("Nome",{exact:true}).fill(name);
-  await page.getByLabel("WhatsApp").fill(phone);
-  await page.getByRole("button",{name:"Revisar"}).click();
+  await page.getByRole("button",{name:/Continuar/}).click();
+  await page.getByLabel(/Nome/).fill(name);
+  await page.getByLabel(/WhatsApp/).fill(phone);
+  await page.getByRole("button",{name:/Revisar/}).click();
   const responsePromise=page.waitForResponse(response=>response.url().endsWith("/api/public/bookings")&&response.request().method()==="POST");
   await page.getByRole("button",{name:"Confirmar agendamento"}).click();
   const response=await responsePromise;
