@@ -34,12 +34,11 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
     await page.getByRole("button",{name:"Remarcar horário"}).click();
     await page.getByLabel("Nova data").fill(bookingDate.iso);
     await page.getByRole("button",{name:"10:00",exact:true}).click();
-    page.once("dialog",dialog=>dialog.accept());
     await page.getByRole("button",{name:"Revisar e confirmar"}).click();
-    await expect(page.getByText(`${bookingDate.display} · 10:00`,{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Confirmar remarcação"}).click();
+    await expect(page.getByText(/às 10:00$/)).toBeVisible();
     await page.getByRole("button",{name:"Cancelar agendamento"}).click();
     await page.getByLabel("Motivo (opcional)").fill("Ajuste operacional");
-    page.once("dialog",dialog=>dialog.accept());
     await page.getByRole("button",{name:"Cancelar agendamento"}).click();
     await expect(page.getByText("×Cancelado",{exact:true})).toBeVisible();
 
