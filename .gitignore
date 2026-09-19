@@ -6,6 +6,7 @@ out/
 coverage/
 playwright-report/
 test-results/
+blob-report/
 .tmp/
 
 # Environment and local credentials
@@ -26,7 +27,8 @@ drizzle-candidate/
 .DS_Store
 Thumbs.db
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 *.log
 
 # Local PostgreSQL test artifacts
@@ -35,3 +37,9 @@ Thumbs.db
 .pnpm-store/
 
 .migration-generator/
+
+# Root-level visual QA captures (permanent evidence lives under docs/assets/)
+/it1_*.png
+/real_*.png
+/test_edge_shot.png
+/v2_*.png
