@@ -19,18 +19,17 @@ test("keeps three appointments isolated in one device and exchanges a fragment i
   await expect(tabA.getByText("Cliente P0 A",{exact:true})).toBeVisible();
 
   await tabA.getByRole("button",{name:"Remarcar horário"}).click();
-  await tabA.getByLabel("Nova data").fill(bookingDate.iso);
+  await tabA.getByRole("button",{name:`Escolher ${bookingDate.longLabel}`}).click();
   await tabA.getByRole("button",{name:"12:00",exact:true}).click();
-  tabA.once("dialog",dialog=>dialog.accept());
   await tabA.getByRole("button",{name:"Revisar e confirmar"}).click();
+  await tabA.getByRole("button",{name:"Confirmar remarcação"}).click();
   await expect(tabA.getByText("Agendamento remarcado por você")).toBeVisible();
-  await expect(tabA.getByText(`${bookingDate.display} às 12:00`,{exact:true})).toBeVisible();
+  await expect(tabA.getByText("12:00",{exact:true})).toBeVisible();
   await tabB.reload();
   await expect(tabB.getByText("Cliente P0 B",{exact:true})).toBeVisible();
-  await expect(tabB.getByText(`${bookingDate.display} às 10:00`,{exact:true})).toBeVisible();
+  await expect(tabB.getByText("10:00",{exact:true})).toBeVisible();
 
   await tabB.getByRole("button",{name:"Cancelar agendamento"}).click();
-  tabB.once("dialog",dialog=>dialog.accept());
   await tabB.getByRole("button",{name:"Sim, cancelar agendamento"}).click();
   await expect(tabB.getByText("Agendamento cancelado por você")).toBeVisible();
   await expect(tabB.getByText("×Cancelado",{exact:true})).toBeVisible();

@@ -21,7 +21,7 @@ async function reachBookingReview(
     whatsapp === "61994402561" ? "(61) 99440-2561" : "(61) 99440-2562",
   );
   await page.getByRole("button", { name: /Revisar agendamento/ }).click();
-  await expect(page.getByText(`${bookingDate.display} às 09:00`)).toBeVisible();
+  await expect(page.getByText(`${bookingDate.longLabel} às 09:00`)).toBeVisible();
 }
 
 test.describe.serial("Sprint 4 public booking vertical slice", () => {
@@ -113,7 +113,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await expect(page.getByLabel("WhatsApp"))
       .toHaveValue("(61) 99440-2560");
     await page.getByRole("button", { name: /Revisar agendamento/ }).click();
-    await expect(page.getByText(`${bookingDate.display} às 11:00`)).toBeVisible();
+    await expect(page.getByText(`${bookingDate.longLabel} às 11:00`)).toBeVisible();
     await page.getByRole("button", { name: /Confirmar agendamento/ }).click();
     await expect(
       page.getByRole("heading", { name: /confirmado/i }),
@@ -213,6 +213,10 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       if (await continueToDates.isVisible()) {
         await continueToDates.click();
       } else {
+        const sticky = page.locator("div.fixed.inset-x-0.bottom-0");
+        await expect(sticky).toContainText("Barba 50 min E2E");
+        expect(await sticky.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+        expect((await stickyContinue.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         await stickyContinue.click();
       }
 

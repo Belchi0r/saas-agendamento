@@ -57,15 +57,21 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
     const capabilityBefore=(await page.context().cookies()).find((cookie)=>cookie.name.startsWith("booking_cap_"));
     expect(capabilityBefore).toBeDefined();
     await expect(page.getByText("Este agendamento não pode ser cancelado online.")).toBeVisible();
+    for (const viewport of [{width:360,height:800},{width:390,height:844},{width:430,height:932},{width:1440,height:900}]) {
+      await page.setViewportSize(viewport);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect((await page.getByRole("button",{name:"Remarcar horário"}).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole("button",{name:"Remarcar horário"}).click();
-    await page.getByLabel("Nova data").fill(bookingDate.iso);
+    await page.getByRole("button",{name:`Escolher ${bookingDate.longLabel}`}).click();
     await page.getByRole("button",{name:"12:00",exact:true}).click();
-    page.once("dialog",dialog=>dialog.accept());
     await page.getByRole("button",{name:"Revisar e confirmar"}).click();
-    await expect(page.getByText(`${bookingDate.display} às 12:00`,{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Confirmar remarcação"}).click();
+    await expect(page.getByText("12:00",{exact:true})).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading",{name:"Agendamento confirmado"})).toBeVisible();
-    await expect(page.getByText(`${bookingDate.display} às 12:00`,{exact:true})).toBeVisible();
+    await expect(page.getByText("12:00",{exact:true})).toBeVisible();
     const capabilityAfter=(await page.context().cookies()).find((cookie)=>cookie.name===capabilityBefore?.name);
     expect(capabilityAfter?.value===capabilityBefore?.value).toBe(true);
 
@@ -77,13 +83,12 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
     await expect(page.getByRole("status")).toHaveText("Política salva.");
     await page.goto(managedUrl);
     await page.getByRole("button",{name:"Cancelar agendamento"}).click();
-    page.once("dialog",dialog=>dialog.accept());
     await page.getByRole("button",{name:"Sim, cancelar agendamento"}).click();
     await expect(page.getByRole("heading",{name:"Agendamento cancelado"})).toBeVisible();
-    await expect(page.getByText(`${bookingDate.display} às 12:00`,{exact:true})).toBeVisible();
+    await expect(page.getByText("12:00",{exact:true})).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading",{name:"Agendamento cancelado"})).toBeVisible();
-    await expect(page.getByText(`${bookingDate.display} às 12:00`,{exact:true})).toBeVisible();
+    await expect(page.getByText("12:00",{exact:true})).toBeVisible();
   });
 });
 

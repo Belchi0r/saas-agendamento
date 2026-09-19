@@ -31,7 +31,7 @@ export default async function DeviceAppointmentsPage() {
       </h1>
 
       <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
-        Cada acesso fica separado neste navegador. Não usamos nome ou telefone como senha.
+        Acesse para acompanhar, remarcar ou cancelar seu horário com segurança.
       </p>
 
       <ManagementBootstrap />

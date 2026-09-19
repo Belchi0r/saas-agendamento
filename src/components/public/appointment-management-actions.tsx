@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  BookingSkeleton,
+  DateAvailabilitySelector,
+  type BookingDateOption,
+} from "./booking-flow-presentation";
 
 export function PublicAppointmentManagementActions({
   handle,
@@ -12,6 +17,7 @@ export function PublicAppointmentManagementActions({
   currentLocalDate,
   currentLocalTime,
   serviceName,
+  serviceId,
 }: Readonly<{
   handle: string;
   version: number;
@@ -21,17 +27,22 @@ export function PublicAppointmentManagementActions({
   currentLocalDate?: string;
   currentLocalTime?: string;
   serviceName?: string;
+  serviceId: string;
 }>) {
   const router = useRouter();
   const [mode, setMode] = useState<"ACTIONS" | "CANCEL" | "RESCHEDULE">("ACTIONS");
   const [localDate, setLocalDate] = useState("");
   const [localTime, setLocalTime] = useState("");
+  const [dates, setDates] = useState<BookingDateOption[]>([]);
+  const [visibleDateCount, setVisibleDateCount] = useState(6);
   const [slots, setSlots] = useState<Array<{ startLocalTime: string; startAtUtc: string }>>([]);
-  const [busy, setBusy] = useState(false);
+  const [loadingDates, setLoadingDates] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [mutating, setMutating] = useState(false);
+  const [confirmingReschedule, setConfirmingReschedule] = useState(false);
   const [error, setError] = useState("");
 
   async function cancel() {
-    if (!window.confirm("Cancelar este agendamento?")) return;
     await mutate(
       "/api/public/manage/cancel",
       { handle, expectedVersion: version },
@@ -39,10 +50,40 @@ export function PublicAppointmentManagementActions({
     );
   }
 
+  async function openReschedule() {
+    setMode("RESCHEDULE");
+    setLocalDate("");
+    setLocalTime("");
+    setSlots([]);
+    setDates([]);
+    setVisibleDateCount(6);
+    setConfirmingReschedule(false);
+    setError("");
+    setLoadingDates(true);
+    try {
+      const params = new URLSearchParams({ serviceId });
+      const response = await fetch(`/api/public/availability/dates?${params}`, { cache: "no-store" });
+      const body = (await response.json()) as {
+        availability?: { dates: BookingDateOption[] };
+        error?: { message?: string };
+      };
+      if (!response.ok || !body.availability) {
+        throw new Error(body.error?.message ?? "Não foi possível buscar as próximas datas.");
+      }
+      setDates(body.availability.dates.filter((date) => date.status === "AVAILABLE"));
+    } catch (cause) {
+      setError(message(cause, "Não foi possível buscar as próximas datas."));
+    } finally {
+      setLoadingDates(false);
+    }
+  }
+
   async function loadSlots(date: string) {
     setLocalDate(date);
     setLocalTime("");
-    setBusy(true);
+    setSlots([]);
+    setConfirmingReschedule(false);
+    setLoadingSlots(true);
     setError("");
     try {
       const params = new URLSearchParams({ handle, localDate: date });
@@ -60,12 +101,11 @@ export function PublicAppointmentManagementActions({
     } catch (cause) {
       setError(message(cause, "Não foi possível buscar horários."));
     } finally {
-      setBusy(false);
+      setLoadingSlots(false);
     }
   }
 
   async function reschedule() {
-    if (!window.confirm(`Remarcar para ${formatDate(localDate)} às ${localTime}?`)) return;
     await mutate(
       "/api/public/manage/reschedule",
       { handle, expectedVersion: version, localDate, localTime },
@@ -74,7 +114,7 @@ export function PublicAppointmentManagementActions({
   }
 
   async function mutate(url: string, body: Record<string, unknown>, fallback: string) {
-    setBusy(true);
+    setMutating(true);
     setError("");
     try {
       const response = await fetch(url, {
@@ -89,7 +129,7 @@ export function PublicAppointmentManagementActions({
     } catch (cause) {
       setError(message(cause, fallback));
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
@@ -130,7 +170,7 @@ export function PublicAppointmentManagementActions({
             {canReschedule ? (
               <button
                 type="button"
-                onClick={() => setMode("RESCHEDULE")}
+                onClick={() => void openReschedule()}
                 className="v2-pressable flex min-h-12 flex-1 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-all"
                 style={{ backgroundColor: "var(--v2-accent)" }}
               >
@@ -177,7 +217,7 @@ export function PublicAppointmentManagementActions({
           <div className="mt-4 flex gap-3">
             <button
               type="button"
-              disabled={busy}
+              disabled={mutating}
               onClick={() => setMode("ACTIONS")}
               className="v2-pressable flex-1 min-h-11 rounded-xl border text-xs font-semibold"
               style={{
@@ -190,12 +230,12 @@ export function PublicAppointmentManagementActions({
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={mutating}
               onClick={() => void cancel()}
               className="v2-pressable flex-1 min-h-11 rounded-xl text-xs font-semibold text-white"
               style={{ backgroundColor: "#8A2626" }}
             >
-              {busy ? "Cancelando…" : "Sim, cancelar agendamento"}
+              {mutating ? "Cancelando…" : "Sim, cancelar agendamento"}
             </button>
           </div>
         </div>
@@ -271,24 +311,37 @@ export function PublicAppointmentManagementActions({
             </div>
           </div>
 
-          {/* Date Input */}
-          <label className="block text-xs font-bold uppercase tracking-wider" style={{ color: "var(--v2-text-tertiary)" }}>
-            Nova data
-            <input
-              type="date"
-              value={localDate}
-              onChange={(event) => void loadSlots(event.target.value)}
-              className="mt-1.5 flex min-h-12 w-full rounded-xl border px-3 text-sm font-medium"
-              style={{
-                borderColor: "var(--v2-border)",
-                backgroundColor: "var(--v2-surface)",
-                color: "var(--v2-text-display)",
-              }}
-            />
-          </label>
+          <section aria-labelledby="reschedule-date-heading">
+            <h3
+              id="reschedule-date-heading"
+              className="text-xs font-bold uppercase tracking-wider"
+              style={{ color: "var(--v2-text-tertiary)" }}
+            >
+              Escolha uma nova data
+            </h3>
+            <p className="mt-1 text-xs" style={{ color: "var(--v2-text-muted)" }}>
+              Mostramos apenas datas com horários disponíveis.
+            </p>
+            <div className="mt-3">
+              {loadingDates ? <BookingSkeleton variant="dates" /> : null}
+              {!loadingDates && dates.length > 0 ? (
+                <DateAvailabilitySelector
+                  dates={dates}
+                  visibleCount={visibleDateCount}
+                  onSelect={(date) => void loadSlots(date)}
+                  onShowMore={() => setVisibleDateCount((count) => count + 6)}
+                />
+              ) : null}
+              {!loadingDates && dates.length === 0 ? (
+                <p className="rounded-xl border p-4 text-center text-xs" style={{ borderColor: "var(--v2-border)", color: "var(--v2-text-muted)" }}>
+                  Não há próximas datas disponíveis para este serviço.
+                </p>
+              ) : null}
+            </div>
+          </section>
 
           {/* Slots */}
-          {busy ? (
+          {loadingSlots ? (
             <div className="py-6 text-center text-xs" style={{ color: "var(--v2-text-muted)" }}>
               Buscando horários…
             </div>
@@ -322,37 +375,63 @@ export function PublicAppointmentManagementActions({
                 })}
               </div>
             </div>
-          ) : localDate && !busy && slots.length === 0 ? (
+          ) : localDate && !loadingSlots && slots.length === 0 ? (
             <p className="py-4 text-center text-xs" style={{ color: "var(--v2-text-muted)" }}>
               Nenhum horário disponível para esta data. Escolha outro dia.
             </p>
           ) : null}
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setMode("ACTIONS")}
-              className="v2-pressable min-h-11 rounded-xl border px-5 text-xs font-semibold"
-              style={{
-                borderColor: "var(--v2-border)",
-                backgroundColor: "var(--v2-surface)",
-                color: "var(--v2-text-display)",
-              }}
-            >
-              Voltar
-            </button>
-            <button
-              type="button"
-              disabled={busy || !localTime}
-              onClick={() => void reschedule()}
-              className="v2-pressable flex-1 min-h-11 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-40"
-              style={{ backgroundColor: "var(--v2-accent)" }}
-            >
-              {busy ? "Remarcando…" : "Revisar e confirmar"}
-            </button>
-          </div>
+          {confirmingReschedule ? (
+            <div className="rounded-xl border p-4 text-center" style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface-subtle)" }}>
+              <p className="text-sm font-semibold" style={{ color: "var(--v2-text-display)" }}>
+                Confirmar remarcação?
+              </p>
+              <p className="mt-1 text-xs" style={{ color: "var(--v2-text-muted)" }}>
+                Seu horário atual será trocado por {formatDate(localDate)} · {localTime}.
+              </p>
+              <div className="mt-4 flex gap-3">
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => setConfirmingReschedule(false)}
+                  className="v2-pressable min-h-11 flex-1 rounded-xl border px-4 text-xs font-semibold"
+                  style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)", color: "var(--v2-text-display)" }}
+                >
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void reschedule()}
+                  className="v2-pressable min-h-11 flex-1 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-40"
+                  style={{ backgroundColor: "var(--v2-accent)" }}
+                >
+                  {mutating ? "Remarcando…" : "Confirmar remarcação"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                disabled={loadingDates || loadingSlots || mutating}
+                onClick={() => setMode("ACTIONS")}
+                className="v2-pressable min-h-11 rounded-xl border px-5 text-xs font-semibold"
+                style={{ borderColor: "var(--v2-border)", backgroundColor: "var(--v2-surface)", color: "var(--v2-text-display)" }}
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                disabled={loadingDates || loadingSlots || mutating || !localTime}
+                onClick={() => setConfirmingReschedule(true)}
+                className="v2-pressable flex-1 min-h-11 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-40"
+                style={{ backgroundColor: "var(--v2-accent)" }}
+              >
+                Revisar e confirmar
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
     </section>

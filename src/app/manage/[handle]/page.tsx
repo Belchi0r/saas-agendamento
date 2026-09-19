@@ -89,10 +89,6 @@ export default async function ManagedAppointmentPage({ params }: { params: Promi
             {appointment.localTime}
           </p>
 
-          <p className="text-xs font-tabular mt-2" style={{ color: "var(--v2-text-muted)" }}>
-            {formatDate(appointment.localDate)} às {appointment.localTime}
-          </p>
-
           {/* Service name below time */}
           <p
             className="font-semibold tracking-tight mt-4 text-base sm:text-lg"
@@ -136,6 +132,7 @@ export default async function ManagedAppointmentPage({ params }: { params: Promi
             currentLocalDate={appointment.localDate}
             currentLocalTime={appointment.localTime}
             serviceName={appointment.serviceName}
+            serviceId={appointment.serviceId}
             cancellationMessage={cancellationMessage(
               appointment.status,
               eligibility.canCancel,
@@ -202,14 +199,14 @@ function ManagementNotice({
       aria-live="polite"
       className="mt-6 rounded-2xl border p-5 shadow-sm text-center"
       style={{
-        borderColor: isAdminRescheduled ? "var(--v2-border)" : isCancelled ? "#b96b6b" : "var(--v2-accent)",
-        backgroundColor: isAdminRescheduled ? "var(--v2-surface)" : isCancelled ? "#f8e8e6" : "var(--v2-accent-tint)",
+        borderColor: isAdminRescheduled ? "var(--v2-border)" : isCancelled ? "var(--v2-danger)" : "var(--v2-accent)",
+        backgroundColor: isAdminRescheduled ? "var(--v2-surface)" : isCancelled ? "var(--v2-surface-subtle)" : "var(--v2-accent-tint)",
       }}
     >
       <span
         className="text-xs font-bold uppercase tracking-wider block"
         style={{
-          color: isAdminRescheduled ? "var(--v2-accent)" : isCancelled ? "#752020" : "var(--v2-accent)",
+          color: isAdminRescheduled ? "var(--v2-accent)" : isCancelled ? "var(--v2-danger)" : "var(--v2-accent)",
         }}
       >
         {isCancelled
@@ -281,11 +278,6 @@ function formatMonumentalDate(value: string): {
   }).format(date).toUpperCase();
 
   return { weekday, day, month };
-}
-
-function formatDate(value: string): string {
-  const [year, month, day] = value.split("-");
-  return day && month && year ? `${day}/${month}/${year}` : value;
 }
 
 function statusTitle(status: string) {

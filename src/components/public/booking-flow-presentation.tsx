@@ -455,7 +455,6 @@ export function CustomerDetails({
               borderColor: "var(--v2-border)",
               backgroundColor: "var(--v2-canvas)",
               color: "var(--v2-text-display)",
-              outline: "none",
             }}
           />
         </div>
@@ -485,7 +484,6 @@ export function CustomerDetails({
               borderColor: whatsappError ? "var(--v2-danger)" : "var(--v2-border)",
               backgroundColor: "var(--v2-canvas)",
               color: "var(--v2-text-display)",
-              outline: "none",
             }}
           />
           <p id="whatsapp-help" className="mt-2 text-xs leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
@@ -565,9 +563,6 @@ export function BookingReview({
       <BookingReviewRow label="Data e Horário" onEdit={onEditDate}>
         <p className="text-base font-bold font-tabular capitalize" style={{ color: "var(--v2-text-display)" }}>
           {formatLongDate(localDate)} às {localTime}
-        </p>
-        <p className="text-xs mt-0.5 font-tabular" style={{ color: "var(--v2-text-muted)" }}>
-          {formatShortDate(localDate)} às {localTime}
         </p>
       </BookingReviewRow>
 
@@ -661,7 +656,7 @@ export function BookingSuccess({
       <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--v2-text-muted)" }}>
         {managementAccessSaved
           ? "Acesso seguro salvo neste navegador por alguns minutos. Você pode recarregar esta página sem perder a confirmação."
-          : "Guarde este acesso e não o compartilhe. Por enquanto, a área de gerenciamento permite somente consultar os dados da reserva."}
+          : "Acesse para acompanhar, remarcar ou cancelar seu horário com segurança."}
       </p>
 
       <section aria-label="Data e horário agendado" className="mt-10 sm:mt-12">
@@ -726,7 +721,7 @@ export function BookingSuccess({
           <button
             type="button"
             onClick={onNewBooking}
-            className="v2-pressable flex h-10 w-full items-center justify-center rounded-xl text-xs font-medium"
+            className="v2-pressable flex h-11 w-full items-center justify-center rounded-xl text-xs font-medium"
             style={{ color: "var(--v2-text-muted)" }}
           >
             Fazer novo agendamento
@@ -754,21 +749,21 @@ export function BookingStickyAction({
 }>) {
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-4 backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 px-3 py-3 backdrop-blur-md sm:p-4 lg:hidden"
       style={{
         borderColor: "var(--v2-border)",
         paddingBottom: "calc(1rem + env(safe-area-inset-bottom))",
       }}
     >
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="mx-auto flex max-w-xl items-center justify-between gap-2 sm:gap-3">
+        <div className="min-w-0 flex-1">
           <span
             className="block text-[10px] font-semibold uppercase tracking-[0.22em]"
             style={{ color: "var(--v2-text-tertiary)" }}
           >
             {label}
           </span>
-          <p className="truncate text-sm font-semibold" style={{ color: "var(--v2-text-display)" }}>
+          <p className="break-words text-xs font-semibold leading-tight sm:text-sm" style={{ color: "var(--v2-text-display)" }}>
             {summary}
           </p>
         </div>
@@ -777,7 +772,7 @@ export function BookingStickyAction({
             type="button"
             disabled={disabled || busy}
             onClick={onContinue}
-            className="v2-pressable min-h-12 shrink-0 rounded-xl px-5 text-sm font-semibold text-white disabled:opacity-40"
+            className="v2-pressable min-h-12 shrink-0 rounded-xl px-3 text-xs font-semibold text-white disabled:opacity-40 sm:px-5 sm:text-sm"
             style={{ backgroundColor: "var(--v2-accent)" }}
           >
             {busy ? "Aguarde…" : ctaLabel}
