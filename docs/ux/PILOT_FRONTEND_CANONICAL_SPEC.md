@@ -2,7 +2,7 @@
 
 **Status:** Aprovado para Integração  
 **Base visual de referência:** Design Lab V2 (`src/components/design-lab-v2/`)  
-**Auditoria de refinamentos:** [DESIGN_LAB_V2_UX_REVIEW.md](file:///c:/Users/Usuário/OneDrive%20-%20unb.br/Documentos/ChatGPT/saas-agendamento/DESIGN_LAB_V2_UX_REVIEW.md)  
+**Auditoria de refinamentos:** [DESIGN_LAB_V2_UX_REVIEW.md](./DESIGN_LAB_V2_UX_REVIEW.md)
 **Destinatário:** Engenheiro de Frontend / Agente de Integração  
 **Regra de ouro:** Nenhuma decisão estética nova deve ser tomada durante a integração. Seguir estritamente os tokens, componentes, comportamentos e restrições aqui especificados.
 
