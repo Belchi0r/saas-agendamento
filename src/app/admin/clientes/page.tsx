@@ -16,8 +16,8 @@ export default async function CustomersPage() {
       scheduledStartAt: customer.nextAppointment.scheduledStartAt.toISOString(),
     } : null,
   }));
-  return <main className="mx-auto min-h-screen max-w-3xl px-5 py-7 sm:px-8 sm:py-10">
-    <AdminPageHeader businessName={context.business.publicName} title="Clientes" description="Cada cadastro permanece separado, mesmo com WhatsApp repetido." active="customers" />
+  return <main className="mx-auto min-h-screen max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10 md:pb-10">
+    <AdminPageHeader businessName={context.business.publicName} title="Clientes" description="Encontre clientes e consulte seus horários." active="customers" />
     <CustomerSearch initialCustomers={initialCustomers} timezone={context.business.timezone ?? "UTC"} />
   </main>;
 }
