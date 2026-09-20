@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { getWeeklyAvailability } from "@/application/availability/weekly-availability-use-cases";
 import { toWeeklyAvailabilityView } from "@/application/availability/weekly-availability-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { WeeklyAvailabilityManager } from "@/components/admin/weekly-availability-manager";
 import { createAdminAvailabilityContext } from "@/infrastructure/composition/availability-context";
@@ -67,15 +66,14 @@ export default async function AdminAvailabilityPage() {
               {pageData.businessName ?? "Área administrativa"}
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-              Horários padrão
+              Horários
             </h1>
             <p className="mt-3 leading-7 text-[var(--muted)]">
-              Defina quando o negócio trabalha e onde existem pausas na semana.
+              Quando você trabalha e quais pausas se repetem na sua rotina.
             </p>
           </div>
           <LogoutButton />
         </div>
-        <AdminNavigation active="menu" />
       </header>
 
       <WeeklyAvailabilityManager initialAvailability={pageData.availability} />

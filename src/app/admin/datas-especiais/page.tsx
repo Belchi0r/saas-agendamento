@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { getDateAvailability } from "@/application/availability/date-availability-use-cases";
 import { toDateAvailabilityView } from "@/application/availability/date-availability-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { DateAvailabilityManager } from "@/components/admin/date-availability-manager";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { createAdminAvailabilityContext } from "@/infrastructure/composition/availability-context";
@@ -55,12 +54,11 @@ export default async function AdminSpecialDatesPage() {
         <div className="flex items-start justify-between gap-5">
           <div>
             <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">{pageData.businessName ?? "Área administrativa"}</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Datas especiais</h1>
-            <p className="mt-3 leading-7 text-[var(--muted)]">Configure fechamentos e horários que substituem a semana padrão.</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Folgas</h1>
+            <p className="mt-3 leading-7 text-[var(--muted)]">Feche um dia ou use um horário diferente da rotina.</p>
           </div>
           <LogoutButton />
         </div>
-        <AdminNavigation active="menu" />
       </header>
       <DateAvailabilityManager initialDateAvailability={pageData.dateAvailability} />
     </main>

@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { listAdminServices } from "@/application/services/service-use-cases";
 import { toServiceView } from "@/application/services/service-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { ServiceManager } from "@/components/admin/service-manager";
 import { createAdminServiceContext } from "@/infrastructure/composition/service-context";
@@ -75,7 +74,6 @@ export default async function AdminServicesPage() {
           </div>
           <LogoutButton />
         </div>
-        <AdminNavigation active="menu" />
       </header>
       <ServiceManager
         initialServices={pageData.services}

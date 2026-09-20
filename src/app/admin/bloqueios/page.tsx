@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { getBlockedPeriods } from "@/application/availability/blocked-period-use-cases";
 import { toBlockedPeriodListView } from "@/application/availability/blocked-period-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { BlockedPeriodManager } from "@/components/admin/blocked-period-manager";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { createAdminAvailabilityContext } from "@/infrastructure/composition/availability-context";
@@ -49,11 +48,10 @@ export default async function AdminBlockedPeriodsPage() {
           <div>
             <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">{pageData.businessName ?? "Área administrativa"}</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Bloqueios</h1>
-            <p className="mt-3 leading-7 text-[var(--muted)]">Indisponibilize um intervalo concreto sem alterar a semana padrão.</p>
+            <p className="mt-3 leading-7 text-[var(--muted)]">Indisponibilidade em um horário específico, sem alterar sua rotina.</p>
           </div>
           <LogoutButton />
         </div>
-        <AdminNavigation active="menu" />
       </header>
       <BlockedPeriodManager initialBlockedPeriods={pageData.blockedPeriods} />
     </main>
