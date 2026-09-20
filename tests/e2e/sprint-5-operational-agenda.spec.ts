@@ -30,8 +30,8 @@ test.describe.serial("Sprint 5 operational agenda", () => {
     await page.getByRole("button", { name: /^Corte Sprint 5 45 min/ }).click();
     await page.getByRole("button", { name: new RegExp(bookingDate.display) }).click();
     await page.getByRole("button", { name: "16:00", exact: true }).click();
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByLabel("Nome").fill("Cliente Operacional");
+    await page.getByRole("button", { name: "Dados do cliente" }).click();
+    await page.getByLabel("Nome completo").fill("Cliente Operacional");
     await page.getByLabel("WhatsApp").fill("61995550123");
     await page.getByRole("button", { name: "Revisar" }).click();
     await expect(page.getByText("Origem: agenda administrativa")).toBeVisible();
