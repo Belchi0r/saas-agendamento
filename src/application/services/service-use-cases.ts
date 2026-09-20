@@ -78,3 +78,10 @@ export function setServiceActive(
   validateExpectedVersion(input.expectedVersion);
   return repository.setActive(id, input);
 }
+
+export function deleteUnusedService(
+  repository: ServiceRepository,
+  id: string,
+): Promise<void> {
+  return repository.deleteUnused(id);
+}

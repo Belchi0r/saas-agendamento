@@ -13,4 +13,5 @@ export interface ServiceRepository {
   create(id: string, input: ServiceDraft): Promise<Service>;
   update(id: string, input: ServiceChanges): Promise<Service>;
   setActive(id: string, input: ServiceStatusChange): Promise<Service>;
+  deleteUnused(id: string): Promise<void>;
 }

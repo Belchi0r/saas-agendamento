@@ -35,6 +35,55 @@ describe("Sprint 4.2 admin product UX", () => {
     expect(screen.getByRole("button", { name: "Ativar" })).toBeVisible();
   });
 
+  it("requires an inline destructive confirmation before deleting a Service", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ deleted: true }),
+    });
+    const confirmMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", confirmMock);
+    const user = userEvent.setup();
+    render(<ServiceManager currencyCode="BRL" initialServices={[service("active", "Corte", true)]} />);
+
+    await user.click(screen.getByRole("button", { name: "Excluir permanentemente" }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Excluir permanentemente?")).toBeVisible();
+    expect(screen.getByText("Esta ação é permanente.")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/admin/services/active",
+      { method: "DELETE" },
+    );
+    expect(confirmMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Nenhum serviço cadastrado.")).toBeVisible();
+  });
+
+  it("shows the server-side historical protection when deletion is refused", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        error: {
+          message: "Este serviço já possui agendamentos e não pode ser excluído. Desative-o para impedir novos agendamentos.",
+        },
+      }),
+    }));
+    const user = userEvent.setup();
+    render(<ServiceManager currencyCode="BRL" initialServices={[service("active", "Corte", true)]} />);
+
+    await user.click(screen.getByRole("button", { name: "Excluir permanentemente" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Este serviço já possui agendamentos e não pode ser excluído.",
+    );
+    expect(screen.getByText("Corte")).toBeVisible();
+  });
+
   it("shows a compact weekly summary including closed days and breaks", () => {
     render(<WeeklyAvailabilityManager initialAvailability={availability()} />);
 

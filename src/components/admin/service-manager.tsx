@@ -18,6 +18,7 @@ type Draft = {
 
 type ServiceResponse = Readonly<{
   service?: ServiceView;
+  deleted?: boolean;
   error?: Readonly<{ message?: string }>;
 }>;
 
@@ -129,6 +130,7 @@ export function ServiceManager({
   const [createDraft, setCreateDraft] = useState<Draft>(EMPTY_DRAFT);
   const [createActive, setCreateActive] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteConfirmationId, setDeleteConfirmationId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -269,8 +271,33 @@ export function ServiceManager({
     }
   }
 
+  async function deleteService(service: ServiceView) {
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/admin/services/${service.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as ServiceResponse;
+
+      if (!response.ok || !payload.deleted) {
+        setError(payload.error?.message ?? "Não foi possível excluir o serviço.");
+        return;
+      }
+
+      setServices((current) => current.filter((item) => item.id !== service.id));
+      setDeleteConfirmationId(null);
+    } catch {
+      setError("Não foi possível conectar. Tente novamente.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function renderService(service: ServiceView) {
     const editing = editingId === service.id;
+    const confirmingDeletion = deleteConfirmationId === service.id;
 
     return (
       <li
@@ -349,6 +376,7 @@ export function ServiceManager({
                 className="min-h-11 rounded-md border border-[var(--border)] px-4"
                 type="button"
                 onClick={() => beginEdit(service)}
+                disabled={submitting || confirmingDeletion}
               >
                 Editar
               </button>
@@ -364,6 +392,48 @@ export function ServiceManager({
               >
                 {service.active ? "Desativar" : "Ativar"}
               </button>
+            </div>
+            <div className="mt-5 border-t border-[var(--border)] pt-4">
+              {confirmingDeletion ? (
+                <section aria-labelledby={`delete-service-${service.id}`} className="border-l-2 border-[var(--danger)] pl-4">
+                  <h4 className="font-semibold" id={`delete-service-${service.id}`}>
+                    Excluir permanentemente?
+                  </h4>
+                  <p className="mt-1 text-sm text-[var(--muted)]">
+                    Esta ação é permanente.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+                    <button
+                      className="min-h-11 rounded-md border border-[var(--border)] px-4"
+                      type="button"
+                      onClick={() => setDeleteConfirmationId(null)}
+                      disabled={submitting}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      className="min-h-11 rounded-md border border-[var(--danger)] px-4 text-[var(--danger)]"
+                      type="button"
+                      onClick={() => deleteService(service)}
+                      disabled={submitting}
+                    >
+                      {submitting ? "Excluindo…" : "Confirmar exclusão"}
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <button
+                  className="min-h-11 rounded-md px-1 text-sm font-semibold text-[var(--danger)] underline underline-offset-4"
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirmationId(service.id);
+                    setError(null);
+                  }}
+                  disabled={submitting}
+                >
+                  Excluir permanentemente
+                </button>
+              )}
             </div>
           </div>
         )}

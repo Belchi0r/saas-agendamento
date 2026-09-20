@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ServiceRepository } from "@/application/services/service-repository";
 import {
   createService,
+  deleteUnusedService,
   setServiceActive,
   updateService,
 } from "@/application/services/service-use-cases";
@@ -48,6 +49,7 @@ function repository(): ServiceRepository {
       createdAt: new Date("2026-08-23T00:00:00Z"),
       updatedAt: new Date("2026-08-23T00:01:00Z"),
     })),
+    deleteUnused: vi.fn(async () => undefined),
   };
 }
 
@@ -89,5 +91,12 @@ describe("Service application use cases", () => {
         expectedVersion: 4,
       }),
     ).resolves.toMatchObject({ version: 5, active: false });
+  });
+
+  it("delegates permanent deletion to the scoped repository", async () => {
+    const adapter = repository();
+
+    await expect(deleteUnusedService(adapter, "service-a")).resolves.toBeUndefined();
+    expect(adapter.deleteUnused).toHaveBeenCalledWith("service-a");
   });
 });

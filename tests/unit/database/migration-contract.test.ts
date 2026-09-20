@@ -26,7 +26,10 @@ describe("official migration contract", () => {
     const sql = migrationSql();
 
     expect(sql).not.toMatch(/grant\s+all/i);
-    expect(sql).not.toMatch(/grant\s+delete\s+on\s+app_private\.(business|service)/i);
+    expect(sql).not.toMatch(/grant\s+delete\s+on\s+app_private\.business/i);
+    expect(sql).toMatch(
+      /grant\s+delete\s+on\s+app_private\.service\s+to\s+barber_runtime/i,
+    );
     expect(sql).toMatch(
       /grant\s+delete\s+on\s+app_private\.weekly_working_window\s+to\s+barber_runtime/i,
     );
