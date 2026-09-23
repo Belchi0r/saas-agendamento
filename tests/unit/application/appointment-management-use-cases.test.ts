@@ -39,11 +39,12 @@ describe("appointment management use cases", () => {
       .rejects.toMatchObject({code:"APPOINTMENT_VERSION_CONFLICT",status:409});
   });
 
-  it("keeps admin cancellation available after start while customer actions close", async () => {
+  it("rejects every cancellation after start while customer actions close", async () => {
     const started={...appointment,scheduledStartAt:"2026-08-30T11:00:00.000Z"};
-    const cancel=vi.fn().mockResolvedValue({...started,status:"CANCELLED",version:4});
+    const cancel=vi.fn();
     await expect(cancelAppointment(fakeRepository(started,{cancel}),{actor:"ADMIN",appointmentId:"a",expectedVersion:3},NOW))
-      .resolves.toMatchObject({status:"CANCELLED",version:4});
+      .rejects.toMatchObject({code:"APPOINTMENT_ALREADY_STARTED",status:409});
+    expect(cancel).not.toHaveBeenCalled();
     expect(customerManagementEligibility(started,NOW)).toMatchObject({canCancel:false,canReschedule:false});
   });
 
@@ -77,6 +78,7 @@ function fakeRepository(current:LockedManagedAppointment, overrides:Partial<Appo
   return {scope:businessScopeFromServer("b","admin-auth-user"),transaction:async(work)=>work(transaction),
     findCustomerAppointment:vi.fn().mockResolvedValue(current),
     findLatestCustomerManagementEvent:vi.fn().mockResolvedValue(null),
+    findCustomerManagementSnapshot:vi.fn().mockResolvedValue({appointment:current,latestEvent:null}),
     loadAdminRescheduleFacts:vi.fn().mockResolvedValue({appointment:current,facts:facts()}),
     loadCustomerRescheduleFacts:vi.fn().mockResolvedValue({appointment:current,facts:facts()})};
 }

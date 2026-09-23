@@ -26,7 +26,7 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
     await page.getByRole("button",{name:/Corte Sprint 5\.1/}).click();
     await page.getByRole("button",{name:`Escolher ${bookingDate.longLabel}`}).click();
     await page.getByRole("button",{name:"09:00",exact:true}).click();
-    await page.getByRole("button",{name:"Continuar"}).click();
+    await page.getByRole("button",{name:"Dados do cliente"}).click();
     await page.getByLabel("Nome").fill("Cliente Admin 5.1");
     await page.getByLabel("WhatsApp").fill("61994402563");
     await page.getByRole("button",{name:"Revisar"}).click();
@@ -67,6 +67,7 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
     await page.getByRole("button",{name:"12:00",exact:true}).click();
     await page.getByRole("button",{name:"Revisar e confirmar"}).click();
     await page.getByRole("button",{name:"Confirmar remarcação"}).click();
+    await expect(page.getByRole("button",{name:"Remarcar horário"})).toBeVisible();
     await expect(page.getByText("12:00",{exact:true})).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading",{name:"Agendamento confirmado"})).toBeVisible();

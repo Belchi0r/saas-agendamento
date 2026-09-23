@@ -3,6 +3,7 @@ import "server-only";
 import type { Pool, PoolClient } from "pg";
 
 import type {
+  AppointmentManagementEvent,
   AppointmentManagementRepository,
   AppointmentManagementTransaction,
   LockedManagedAppointment,
@@ -57,11 +58,28 @@ export class PostgresAppointmentManagementRepository implements AppointmentManag
         order by e.appointment_version desc,e.occurred_at desc,e.id desc limit 1`,
       [this.scope.businessId, capability.tokenRef, capability.tokenVersion],
     );
-    const event = result.rows[0];
-    return event ? {
-      eventType:event.event_type,actorType:event.actor_type,occurredAt:event.occurred_at,
-      fromStartAt:event.from_start_at,toStartAt:event.to_start_at,reason:event.reason,
-    } : null;
+    return result.rows[0] ? managementEvent(result.rows[0]) : null;
+  }
+
+  async findCustomerManagementSnapshot(capability: ManagementCapability) {
+    const result = await this.pool.query<AppointmentRow & ManagementEventRow>(
+      `select ${SELECT_APPOINTMENT_COLUMNS},
+              e.event_type,e.actor_type,e.occurred_at,e.from_start_at,e.to_start_at,e.reason
+         from app_private.appointment_access_token t
+         join app_private.appointment a on a.id=t.appointment_id
+         join app_private.business_scheduling_policy p on p.business_id=a.business_id
+         left join lateral (
+           select event_type,actor_type,occurred_at,from_start_at,to_start_at,details->>'reason' reason
+             from app_private.appointment_event
+            where appointment_id=a.id and event_type in ('RESCHEDULED','CANCELLED')
+            order by appointment_version desc,occurred_at desc,id desc limit 1
+         ) e on true
+        where a.business_id=$1 and t.id=$2 and t.token_version=$3
+          and t.revoked_at is null and (t.expires_at is null or t.expires_at > clock_timestamp())`,
+      [this.scope.businessId, capability.tokenRef, capability.tokenVersion],
+    );
+    const row = result.rows[0];
+    return row ? { appointment: managedView(row), latestEvent: managementEvent(row) } : null;
   }
 
   async loadAdminRescheduleFacts(appointmentId: string, localDate: string) {
@@ -293,6 +311,8 @@ type AppointmentRow={appointment_id:string;service_id:string;status:PublicAppoin
   scheduled_start_at:Date;scheduled_end_at:Date;occupied_start_at:Date;occupied_end_at:Date;
   timezone_snapshot:string;local_date_snapshot:string;local_time_snapshot:string;utc_offset_minutes_snapshot:number;
   cancellation_enabled:boolean;cancellation_notice_minutes:number|null};
+type ManagementEventRow={event_type:"RESCHEDULED"|"CANCELLED"|null;actor_type:"ADMIN"|"CUSTOMER_TOKEN"|null;
+  occurred_at:Date|null;from_start_at:Date|null;to_start_at:Date|null;reason:string|null};
 type ProfileRow={timezone:string|null;public_booking_enabled:boolean;availability_version:number;
   minimum_lead_minutes:number;booking_horizon_days:number;slot_step_minutes:number;buffer_minutes:number|null;
   configuration_confirmed_at:Date;policy_version:number};
@@ -304,3 +324,10 @@ type ExceptionJson={id:string;business_id:string;local_date:string;mode:"CLOSED"
 type CalendarRow={windows:WindowJson[];breaks:BreakJson[];exception:ExceptionJson|null;occupancies:Array<{start_at:string;end_at:string}>};
 
 function eventActor(actor:"ADMIN"|"CUSTOMER"){return actor==="CUSTOMER"?"CUSTOMER_TOKEN":"ADMIN";}
+
+function managementEvent(row: ManagementEventRow): AppointmentManagementEvent | null {
+  return row.event_type && row.actor_type && row.occurred_at ? {
+    eventType: row.event_type, actorType: row.actor_type, occurredAt: row.occurred_at,
+    fromStartAt: row.from_start_at, toStartAt: row.to_start_at, reason: row.reason,
+  } : null;
+}

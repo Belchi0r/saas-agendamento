@@ -115,6 +115,17 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     expect(state.rows[0]).toMatchObject({ cancelled_at: NOW, released_at: NOW, events:2 });
   });
 
+  it("rejects an administrative cancellation at the appointment start and preserves occupancy", async () => {
+    const created = await admin("09:00", "Fechamento pendente", "+5561999991021", "s5-past-cancel-0001");
+    await expect(cancelAppointment(management, {
+      actor:"ADMIN", appointmentId:created.appointment.appointmentId, expectedVersion:1,
+    }, new Date("2026-08-31T12:00:00Z"))).rejects.toMatchObject({
+      code:"APPOINTMENT_ALREADY_STARTED", status:409,
+    });
+    const state = await owner.query(`select a.status,a.version,o.released_at from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id where a.id=$1`, [created.appointment.appointmentId]);
+    expect(state.rows[0]).toMatchObject({ status:"CONFIRMED", version:1, released_at:null });
+  });
+
   it("rejects invalid or stale transitions", async () => {
     const created = await admin("09:00", "Imutável", "+5561999991030", "s5-invalid-0000001");
     await transitionOperationalAppointment(agenda, { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action: "complete" }, new Date("2026-08-31T12:00:00Z"));
@@ -164,6 +175,16 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     expect(await agenda.listCustomers("(61) 99999-1060")).toHaveLength(2);
     const historical = await agenda.findAppointment(first.appointment.appointmentId);
     expect(historical).toMatchObject({ serviceName:"Corte original",priceMinor:5000,durationMinutes:45 });
+  });
+
+  it("lists customers with the nearest future appointment first, then customers without one", async () => {
+    await admin("10:00", "Depois", "+5561999991061", "s5-customers-later-01");
+    await admin("09:00", "Primeiro", "+5561999991062", "s5-customers-first-01");
+    const withoutFuture = await admin("11:00", "Sem futuro", "+5561999991063", "s5-customers-none-001");
+    await cancelAppointment(management, { actor:"ADMIN", appointmentId:withoutFuture.appointment.appointmentId, expectedVersion:1 }, NOW);
+
+    const customers = await agenda.listCustomers("", NOW);
+    expect(customers.map((customer) => customer.name)).toEqual(["Primeiro", "Depois", "Sem futuro"]);
   });
 
   it("enforces BusinessScope on agenda, details and customers", async () => {

@@ -66,8 +66,8 @@ export async function cancelAppointment(
       : await transaction.findCustomerAppointmentForUpdate(requireCapability(command));
     if (!appointment) throw accessError(command.actor);
     assertAppointmentMutable(appointment, command.expectedVersion);
+    assertBeforeAppointmentStart(appointment, now);
     if (command.actor === "CUSTOMER") {
-      assertBeforeAppointmentStart(appointment, now);
       assertCustomerCancellationPolicy(appointment, now);
     }
     return transaction.cancel({

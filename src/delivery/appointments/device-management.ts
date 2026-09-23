@@ -18,10 +18,9 @@ export async function loadDeviceAppointment(cookies: CookieReader, handle: strin
     const secrets = getBookingSecrets();
     const capability = authorizeManagementCapability(value, secrets, new Date(), handle);
     const context = await createCustomerManagementContext();
-    const appointment = await context.management.findCustomerAppointment(capability);
-    if (!appointment) return null;
-    const latestEvent = await context.management.findLatestCustomerManagementEvent(capability);
-    return { appointment, latestEvent, handle };
+    const snapshot = await context.management.findCustomerManagementSnapshot(capability);
+    if (!snapshot) return null;
+    return { ...snapshot, handle };
   } catch {
     return null;
   }

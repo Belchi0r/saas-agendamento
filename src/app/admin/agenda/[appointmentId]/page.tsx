@@ -29,6 +29,7 @@ export default async function AppointmentDetailPage({
   if (!appointment) notFound();
 
   const timezone = context.business.timezone ?? "UTC";
+  const awaitingClosure = appointment.status === "CONFIRMED" && hasAppointmentStarted(appointment.scheduledStartAt);
   const latestManagementEvent = appointment.events.findLast(
     (event) => event.eventType === "CANCELLED" || event.eventType === "RESCHEDULED",
   );
@@ -81,6 +82,11 @@ export default async function AppointmentDetailPage({
 
           <div className="shrink-0 pt-0.5">
             <AppointmentStatusIndicator status={appointment.status} />
+            {awaitingClosure ? (
+              <p className="mt-2 text-right text-[11px] font-semibold text-[var(--v2-warning)]">
+                Aguardando fechamento
+              </p>
+            ) : null}
           </div>
         </div>
 

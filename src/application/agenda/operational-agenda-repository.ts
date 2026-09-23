@@ -65,7 +65,7 @@ export interface OperationalAgendaRepository {
     toStatus: "COMPLETED" | "NO_SHOW";
     occurredAt: Date;
   }>): Promise<OperationalAppointment>;
-  listCustomers(query: string): Promise<CustomerSummary[]>;
+  listCustomers(query: string, now?: Date): Promise<CustomerSummary[]>;
   findCustomer(id: string): Promise<CustomerDetail | null>;
   getCancellationPolicy(): Promise<CancellationPolicy>;
   updateCancellationPolicy(input: Readonly<{

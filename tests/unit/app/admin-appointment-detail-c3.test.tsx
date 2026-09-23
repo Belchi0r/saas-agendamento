@@ -63,6 +63,8 @@ describe("Admin Appointment Detail Actions (Phase C3)", () => {
 
     const completeBtn = screen.getByRole("button", { name: "Concluir atendimento" });
     expect(completeBtn).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Cancelar agendamento" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remarcar horário" })).not.toBeInTheDocument();
 
     fireEvent.click(completeBtn);
 

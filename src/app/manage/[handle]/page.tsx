@@ -137,6 +137,7 @@ export default async function ManagedAppointmentPage({ params }: { params: Promi
               appointment.status,
               eligibility.canCancel,
               appointment.cancellationEnabled,
+              appointment.cancellationNoticeMinutes,
               eligibility.cancellationCutoff,
               appointment.timezone,
             )}
@@ -295,11 +296,13 @@ function cancellationMessage(
   status: string,
   canCancel: boolean,
   enabled: boolean,
+  noticeMinutes: number | null,
   cutoff: Date | null,
   timezone: string,
 ): string | null {
   if (status !== "CONFIRMED" || canCancel) return null;
-  if (!enabled || !cutoff)
+  if (!enabled || noticeMinutes === null || !cutoff)
     return "Este agendamento não pode ser cancelado online.";
-  return `O prazo para cancelamento online terminou em ${formatBrazilianDateTime(cutoff, timezone)}.`;
+  const minutes = `${noticeMinutes} ${noticeMinutes === 1 ? "minuto" : "minutos"}`;
+  return `Cancelamentos online encerram ${minutes} antes do horário. O prazo terminou em ${formatBrazilianDateTime(cutoff, timezone)}.`;
 }

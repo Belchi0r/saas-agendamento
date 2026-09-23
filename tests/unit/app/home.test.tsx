@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,7 @@ import {
   establishManagementAccess,
   PublicServiceCatalog,
 } from "@/components/public/service-catalog";
+import { CustomerDetails } from "@/components/public/booking-flow-presentation";
 
 describe("public Service catalog", () => {
   afterEach(() => {
@@ -143,6 +144,52 @@ describe("public Service catalog", () => {
     expect(screen.getByRole("button", {
       name: /Ver próxima disponibilidade/,
     })).toBeVisible();
+  });
+
+  it("advances valid customer data with Enter without confirming the booking", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ availability:{ dates:[{
+        localDate:"2026-09-01", status:"AVAILABLE", reason:null, availableSlotCount:1, firstAvailableLocalTime:"09:00",
+      }] } }))
+      .mockResolvedValueOnce(jsonResponse({ availability:{ slots:[{
+        startLocalTime:"09:00", startAtUtc:"2026-09-01T12:00:00Z", endAtUtc:"2026-09-01T12:45:00Z", offset:"-03:00",
+      }] } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+
+    renderCatalog();
+    await user.click(screen.getByRole("button", { name:/Sessão essencial/ }));
+    await user.click(screen.getAllByRole("button", { name:/Continuar/ })[0]!);
+    await user.click(await screen.findByRole("button", { name:"Escolher terça-feira, 1 de setembro" }));
+    await user.click(await screen.findByRole("button", { name:"09:00" }));
+    await user.click(screen.getAllByRole("button", { name:/Continuar/ })[0]!);
+    await user.type(screen.getByLabelText("Nome completo"), "Ana Lima");
+    await user.type(screen.getByLabelText("WhatsApp com DDD"), "61999990000");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("heading", { name:"Confira seu horário." })).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const confirmButton of screen.getAllByRole("button", { name:/Confirmar agendamento/ })) {
+      expect(confirmButton).toHaveAttribute("type", "button");
+    }
+  });
+
+  it("does not advance customer details with Enter while the form is invalid", () => {
+    const onSubmit = vi.fn();
+    render(
+      <CustomerDetails
+        customerName="A"
+        whatsappE164=""
+        whatsappError=""
+        onNameChange={vi.fn()}
+        onWhatsappChange={vi.fn()}
+        onSubmit={onSubmit}
+        isValid={false}
+      />,
+    );
+
+    fireEvent.submit(screen.getByLabelText("Nome completo").closest("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("shows the approved natural empty state", () => {

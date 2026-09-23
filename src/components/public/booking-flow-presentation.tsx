@@ -426,7 +426,11 @@ export function CustomerDetails({
   isValid: boolean;
 }>) {
   return (
-    <div
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isValid) onSubmit();
+      }}
       className="rounded-2xl border p-6 sm:p-8"
       style={{
         borderColor: "var(--v2-border)",
@@ -505,8 +509,7 @@ export function CustomerDetails({
           Pagamento realizado no local após o atendimento.
         </span>
         <button
-          type="button"
-          onClick={onSubmit}
+          type="submit"
           disabled={!isValid}
           className="v2-pressable inline-flex h-11 items-center justify-center rounded-xl px-7 text-xs font-semibold text-white disabled:opacity-40"
           style={{ backgroundColor: "var(--v2-accent)" }}
@@ -514,7 +517,7 @@ export function CustomerDetails({
           Revisar agendamento →
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 

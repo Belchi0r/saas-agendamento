@@ -95,6 +95,22 @@ databaseSuite("Sprint 5.1 cancel and reschedule on real PostgreSQL",()=>{
     await rescheduleAppointment(management,{actor:"CUSTOMER",capability,expectedVersion:1,localDate:"2026-08-31",localTime:"12:00"},NOW);
     expect(capability.tokenVersion).toBe(1);
     expect(await booking.findManagedAppointment(capability.tokenRef,capability.tokenVersion)).toMatchObject({status:"CONFIRMED",version:2,localTime:"12:00"});
+    expect(await management.findCustomerManagementSnapshot(capability)).toMatchObject({
+      appointment:{status:"CONFIRMED",version:2,localTime:"12:00"},
+      latestEvent:{eventType:"RESCHEDULED",actorType:"CUSTOMER_TOKEN"},
+    });
+    const durable=await pool.query(`select a.local_time_snapshot::text appointment_local_time,a.scheduled_start_at,a.scheduled_end_at,
+      lower(o.occupied_period) occupied_start_at,upper(o.occupied_period) occupied_end_at,o.released_at,e.from_start_at,e.to_start_at,e.event_type,e.actor_type
+      from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id
+      join app_private.appointment_event e on e.appointment_id=a.id and e.appointment_version=a.version
+      where a.id=$1`,[customerCreated.appointment.appointmentId]);
+    expect(durable.rows[0]).toMatchObject({appointment_local_time:"12:00:00",released_at:null,event_type:"RESCHEDULED",actor_type:"CUSTOMER_TOKEN"});
+    expect(durable.rows[0].scheduled_start_at.toISOString()).toBe("2026-08-31T15:00:00.000Z");
+    expect(durable.rows[0].scheduled_end_at.toISOString()).toBe("2026-08-31T15:45:00.000Z");
+    expect(durable.rows[0].occupied_start_at.toISOString()).toBe("2026-08-31T15:00:00.000Z");
+    expect(durable.rows[0].occupied_end_at.toISOString()).toBe("2026-08-31T15:45:00.000Z");
+    expect(durable.rows[0].from_start_at.toISOString()).toBe("2026-08-31T14:00:00.000Z");
+    expect(durable.rows[0].to_start_at.toISOString()).toBe("2026-08-31T15:00:00.000Z");
   });
 
   it("preserves A when B conflicts with another Appointment or BlockedPeriod",async()=>{

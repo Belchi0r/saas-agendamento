@@ -55,6 +55,10 @@ export interface AppointmentManagementRepository {
   transaction<T>(work: (transaction: AppointmentManagementTransaction) => Promise<T>): Promise<T>;
   findCustomerAppointment(capability: ManagementCapability): Promise<LockedManagedAppointment | null>;
   findLatestCustomerManagementEvent(capability: ManagementCapability): Promise<AppointmentManagementEvent | null>;
+  findCustomerManagementSnapshot(capability: ManagementCapability): Promise<Readonly<{
+    appointment: LockedManagedAppointment;
+    latestEvent: AppointmentManagementEvent | null;
+  }> | null>;
   loadAdminRescheduleFacts(appointmentId: string, localDate: string): Promise<Readonly<{
     appointment: LockedManagedAppointment;
     facts: BookingFacts;

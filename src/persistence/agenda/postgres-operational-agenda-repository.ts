@@ -103,7 +103,7 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
     } finally { client.release(); }
   }
 
-  async listCustomers(query: string): Promise<CustomerSummary[]> {
+  async listCustomers(query: string, now = new Date()): Promise<CustomerSummary[]> {
     const term = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
     const digitQuery = query.replace(/\D/g, "");
     const digitTerm = `%${digitQuery}%`;
@@ -115,14 +115,17 @@ export class PostgresOperationalAgendaRepository implements OperationalAgendaRep
           from app_private.customer c
           left join lateral (select a.id,a.service_name_snapshot,a.scheduled_start_at,a.status
             from app_private.appointment a where a.business_id=c.business_id and a.customer_id=c.id
-              and a.status='CONFIRMED' and a.scheduled_start_at >= clock_timestamp()
+              and a.status='CONFIRMED' and a.scheduled_start_at >= $5
             order by a.scheduled_start_at limit 1) n on true
          where c.business_id=$1 and (
            c.display_name ilike $2 escape '\\'
            or c.whatsapp_e164 ilike $2 escape '\\'
            or ($3::text <> '' and regexp_replace(c.whatsapp_e164,'\\D','','g') ilike $4)
          )
-         order by lower(c.display_name),c.created_at desc limit 100`, [this.scope.businessId, term, digitQuery, digitTerm]);
+         order by
+           case when n.scheduled_start_at is null then 1 else 0 end,
+           n.scheduled_start_at asc nulls last,
+           lower(c.display_name),c.created_at desc limit 100`, [this.scope.businessId, term, digitQuery, digitTerm, now]);
     return result.rows.map((row) => ({
       id: row.id, name: row.display_name, whatsapp: row.whatsapp_e164,
       nextAppointment: row.appointment_id && row.service_name && row.scheduled_start_at && row.status

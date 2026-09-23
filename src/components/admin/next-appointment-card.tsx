@@ -77,7 +77,14 @@ export function NextAppointmentCard({
         <span className="font-tabular text-5xl font-extrabold leading-none tracking-tight text-[var(--v2-text-display)] sm:text-6xl">
           {time}
         </span>
-        <AppointmentStatusIndicator status={appointment.status} />
+        <div className="text-right">
+          <AppointmentStatusIndicator status={appointment.status} />
+          {appointment.status === "CONFIRMED" && hasStarted ? (
+            <p className="mt-2 text-[11px] font-semibold text-[var(--v2-warning)]">
+              Aguardando fechamento
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {/* Cliente + Serviço */}

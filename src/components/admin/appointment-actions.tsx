@@ -351,7 +351,7 @@ export function AppointmentActions({
       ) : null}
 
       {/* Distinct Danger Zone for Cancellation */}
-      {mode !== "CANCEL" ? (
+      {!hasStarted && mode !== "CANCEL" ? (
         <section
           className="pt-6 border-t border-[var(--v2-border)] flex flex-wrap items-center justify-between gap-4"
           aria-label="Zona de cancelamento"
@@ -377,7 +377,7 @@ export function AppointmentActions({
             Cancelar agendamento
           </button>
         </section>
-      ) : (
+      ) : !hasStarted ? (
         <div className="rounded-2xl border border-[var(--v2-danger)]/30 bg-[var(--v2-danger)]/5 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-bold text-[var(--v2-text-display)]">
@@ -425,7 +425,7 @@ export function AppointmentActions({
             </button>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
