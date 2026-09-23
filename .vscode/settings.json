@@ -6,7 +6,11 @@
     "**/.pnpm-store": true,
     "**/.supabase-cli-home": true,
     "**/.tmp": true,
+    "**/*.tsbuildinfo": true,
     "**/test-results": true,
-    "**/playwright-report": true
+    "**/playwright-report": true,
+    "**/coverage": true,
+    "**/blob-report": true,
+    "**/debug.log": true
   }
 }

@@ -187,7 +187,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
 
   test("validates responsive layout without horizontal overflow across 360, 390, 430, 1440 viewports and captures real screenshots", async ({
     page,
-  }) => {
+  }, testInfo) => {
     const viewports = [
       { width: 360, height: 800 },
       { width: 390, height: 844 },
@@ -242,7 +242,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /Barba 50 min E2E/ })).toBeVisible();
-    await page.screenshot({ path: "real_service.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_service.png") });
 
     await page.getByRole("button", { name: /Barba 50 min E2E/ }).click();
     const stickyToDates = page.getByRole("button", { name: /Continuar/ });
@@ -253,11 +253,11 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
     }
 
     await expect(page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` })).toBeVisible();
-    await page.screenshot({ path: "real_dates.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_dates.png") });
 
     await page.getByRole("button", { name: `Escolher ${bookingDate.longLabel}` }).click();
     await expect(page.getByRole("heading", { name: /Escolha.*horário/i })).toBeVisible();
-    await page.screenshot({ path: "real_times.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_times.png") });
 
     const availableSlot = page.locator("button").filter({ hasText: /^\d\d:\d\d$/ }).first();
     await expect(availableSlot).toBeVisible();
@@ -275,7 +275,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(detailsOverflow).toBe(true);
-    await page.screenshot({ path: "real_details.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_details.png") });
 
     await page.getByLabel(/Nome/).fill("Cliente Screenshots");
     await page.getByLabel("WhatsApp").fill("61994402599");
@@ -292,7 +292,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(reviewOverflow).toBe(true);
-    await page.screenshot({ path: "real_review.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_review.png") });
 
     const confirmBtn = page.getByRole("button", { name: /Confirmar agendamento/ });
     await confirmBtn.click();
@@ -302,7 +302,7 @@ test.describe.serial("Sprint 4 public booking vertical slice", () => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(successOverflow).toBe(true);
-    await page.screenshot({ path: "real_success.png" });
+    await page.screenshot({ path: testInfo.outputPath("real_success.png") });
   });
 });
 
