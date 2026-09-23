@@ -24,7 +24,7 @@ test.describe.serial("Sprint 5.1 cancel and reschedule",()=>{
 
     await page.goto("/admin/agenda/novo");
     await page.getByRole("button",{name:/Corte Sprint 5\.1/}).click();
-    await page.getByRole("button",{name:new RegExp(bookingDate.display)}).click();
+    await page.getByRole("button",{name:`Escolher ${bookingDate.longLabel}`}).click();
     await page.getByRole("button",{name:"09:00",exact:true}).click();
     await page.getByRole("button",{name:"Continuar"}).click();
     await page.getByLabel("Nome").fill("Cliente Admin 5.1");

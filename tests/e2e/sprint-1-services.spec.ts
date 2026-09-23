@@ -20,6 +20,33 @@ test.describe.serial("Sprint 1 Service vertical slice", () => {
     await expect(page).toHaveURL(/\/admin\/login$/);
   });
 
+  test("login keeps invalid credentials on the form with an announced error", async ({ page }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("E-mail").fill("admin@example.test");
+    await page.getByLabel("Senha").fill("senha-incorreta");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(
+      page.getByText("Não foi possível entrar com essas credenciais.", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("logout clears the local session and returns to login", async ({ page }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("E-mail").fill("admin@example.test");
+    await page.getByLabel("Senha").fill("e2e-password-strong");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/admin\/servicos$/);
+
+    await page.goto("/admin/menu");
+    await page.getByRole("button", { name: "Sair" }).click();
+    await expect(page).toHaveURL(/\/admin\/login$/);
+
+    await page.goto("/admin/servicos");
+    await expect(page).toHaveURL(/\/admin\/login$/);
+  });
+
   test("admin logs in, creates, edits, and deactivates a persisted Service", async ({
     page,
   }) => {
@@ -62,10 +89,11 @@ test.describe.serial("Sprint 1 Service vertical slice", () => {
     await expect(page.getByText("Consulta de orientação")).toHaveCount(0);
 
     await page.goto("/admin/servicos");
-    page.once("dialog", (dialog) => dialog.accept());
     await page.locator("li").filter({
       has: page.getByRole("heading", { name: "Consulta personalizada" }),
     }).getByRole("button", { name: "Desativar" }).click();
+    await expect(page.getByText("Desativar este serviço?")).toBeVisible();
+    await page.getByRole("button", { name: "Desativar serviço" }).click();
     await expect(page.locator("li").filter({
       has: page.getByRole("heading", { name: "Consulta personalizada" }),
     }).getByLabel("Status: Inativo")).toBeVisible();

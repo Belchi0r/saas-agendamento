@@ -179,7 +179,7 @@ export function AppointmentActions({
                   setError("");
                   setMode("NO_SHOW_CONFIRM");
                 }}
-                className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-[#996417]/30 bg-transparent px-4 text-xs font-semibold text-[#996417] hover:bg-[#996417]/10 transition-colors disabled:opacity-60"
+                className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--v2-warning)]/30 bg-transparent px-4 text-xs font-semibold text-[var(--v2-warning)] hover:bg-[var(--v2-warning)]/10 transition-colors disabled:opacity-60"
               >
                 Não compareceu
               </button>
@@ -205,7 +205,7 @@ export function AppointmentActions({
 
       {/* Defensive Inline Confirmation for "Não compareceu" */}
       {mode === "NO_SHOW_CONFIRM" ? (
-        <div className="rounded-2xl border border-[#996417]/30 bg-[#996417]/5 p-5 space-y-3">
+        <div className="rounded-2xl border border-[var(--v2-warning)]/30 bg-[var(--v2-warning)]/5 p-5 space-y-3">
           <h3 className="text-sm font-bold text-[var(--v2-text-display)]">
             Confirmar que o cliente não compareceu?
           </h3>
@@ -228,7 +228,7 @@ export function AppointmentActions({
               type="button"
               disabled={busy}
               onClick={() => void transition("no-show")}
-              className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[#996417] px-5 text-xs font-bold text-white hover:bg-[#805313] transition-colors disabled:opacity-60"
+              className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--v2-warning)] px-5 text-xs font-bold text-white hover:opacity-90 transition-colors disabled:opacity-60"
             >
               {busy ? "Salvando…" : "Sim, não compareceu"}
             </button>
@@ -372,13 +372,13 @@ export function AppointmentActions({
               setError("");
               setMode("CANCEL");
             }}
-            className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-[#8A2626]/30 px-4 text-xs font-semibold text-[#8A2626] hover:bg-[#8A2626]/10 transition-colors disabled:opacity-60"
+            className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--v2-danger)]/30 px-4 text-xs font-semibold text-[var(--v2-danger)] hover:bg-[var(--v2-danger)]/10 transition-colors disabled:opacity-60"
           >
             Cancelar agendamento
           </button>
         </section>
       ) : (
-        <div className="rounded-2xl border border-[#8A2626]/30 bg-[#8A2626]/5 p-5 space-y-4">
+        <div className="rounded-2xl border border-[var(--v2-danger)]/30 bg-[var(--v2-danger)]/5 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-bold text-[var(--v2-text-display)]">
               Confirmar cancelamento
@@ -419,7 +419,7 @@ export function AppointmentActions({
               type="button"
               disabled={busy}
               onClick={() => void cancel()}
-              className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[#8A2626] px-5 text-xs font-bold text-white hover:bg-[#721f1f] transition-colors disabled:opacity-60"
+              className="v2-pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--v2-danger)] px-5 text-xs font-bold text-white hover:opacity-90 transition-colors disabled:opacity-60"
             >
               {busy ? "Cancelando…" : "Cancelar agendamento"}
             </button>

@@ -20,7 +20,7 @@ export function LogoutButton() {
 
   return (
     <button
-      className="text-sm font-semibold text-[var(--muted)] underline decoration-[var(--border)] underline-offset-4"
+      className="v2-pressable inline-flex min-h-11 items-center text-sm font-semibold text-[var(--v2-text-muted)] underline decoration-[var(--v2-border-hover)] underline-offset-4 hover:text-[var(--v2-text-display)] disabled:opacity-60"
       type="button"
       onClick={logout}
       disabled={submitting}

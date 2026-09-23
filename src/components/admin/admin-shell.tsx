@@ -20,7 +20,10 @@ export function AdminShell({ children, businessName }: AdminShellProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--v2-canvas,#FAF9F5)] text-[var(--v2-text-display,#121210)] antialiased">
+    <div
+      className="min-h-screen bg-[var(--v2-canvas,#FAF9F5)] text-[var(--v2-text-display,#121210)] antialiased"
+      style={{ fontFamily: "var(--v2-font)" }}
+    >
       <AdminTopBar businessName={businessName} />
       <div className="pb-24 md:pb-12">{children}</div>
       <AdminBottomNav />

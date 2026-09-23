@@ -130,6 +130,7 @@ export function ServiceManager({
   const [createDraft, setCreateDraft] = useState<Draft>(EMPTY_DRAFT);
   const [createActive, setCreateActive] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [statusConfirmationId, setStatusConfirmationId] = useState<string | null>(null);
   const [deleteConfirmationId, setDeleteConfirmationId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [submitting, setSubmitting] = useState(false);
@@ -243,17 +244,6 @@ export function ServiceManager({
   }
 
   async function changeStatus(service: ServiceView) {
-    if (service.active) {
-      const lastActiveWarning =
-        activeServices.length === 1
-          ? " Este é o último serviço ativo; a página pública ficará sem serviços."
-          : "";
-      const confirmed = window.confirm(
-        `O serviço deixará de aparecer para novas reservas. O histórico será mantido.${lastActiveWarning}`,
-      );
-      if (!confirmed) return;
-    }
-
     const updated = await requestService(
       `/api/admin/services/${service.id}`,
       "PATCH",
@@ -268,6 +258,7 @@ export function ServiceManager({
       setServices((current) =>
         sortServices(current.map((item) => (item.id === updated.id ? updated : item))),
       );
+      setStatusConfirmationId(null);
     }
   }
 
@@ -297,6 +288,7 @@ export function ServiceManager({
 
   function renderService(service: ServiceView) {
     const editing = editingId === service.id;
+    const confirmingStatus = statusConfirmationId === service.id;
     const confirmingDeletion = deleteConfirmationId === service.id;
 
     return (
@@ -376,7 +368,7 @@ export function ServiceManager({
                 className="min-h-11 rounded-md border border-[var(--border)] px-4"
                 type="button"
                 onClick={() => beginEdit(service)}
-                disabled={submitting || confirmingDeletion}
+                disabled={submitting || confirmingDeletion || confirmingStatus}
               >
                 Editar
               </button>
@@ -387,12 +379,53 @@ export function ServiceManager({
                     : "border-[var(--accent)] text-[var(--accent)]"
                 }`}
                 type="button"
-                onClick={() => changeStatus(service)}
-                disabled={submitting}
+                onClick={() => {
+                  if (service.active) {
+                    setStatusConfirmationId(service.id);
+                    setError(null);
+                    return;
+                  }
+                  void changeStatus(service);
+                }}
+                disabled={submitting || confirmingDeletion}
               >
                 {service.active ? "Desativar" : "Ativar"}
               </button>
             </div>
+            {confirmingStatus ? (
+              <section
+                aria-labelledby={`deactivate-service-${service.id}`}
+                className="mt-4 rounded-xl border border-[var(--v2-warning)]/30 bg-[var(--v2-surface-subtle)] p-4"
+              >
+                <h4 className="text-sm font-semibold text-[var(--v2-text-display)]" id={`deactivate-service-${service.id}`}>
+                  Desativar este serviço?
+                </h4>
+                <p className="mt-1 text-sm text-[var(--v2-text-muted)]">
+                  Ele deixará de aparecer para novas reservas. O histórico será mantido.
+                  {activeServices.length === 1
+                    ? " Este é o último serviço ativo; a página pública ficará sem serviços."
+                    : ""}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+                  <button
+                    className="min-h-11 rounded-xl border border-[var(--v2-border)] px-4 text-[var(--v2-text-display)]"
+                    type="button"
+                    onClick={() => setStatusConfirmationId(null)}
+                    disabled={submitting}
+                  >
+                    Manter ativo
+                  </button>
+                  <button
+                    className="min-h-11 rounded-xl border border-[var(--v2-danger)]/40 px-4 text-[var(--v2-danger)]"
+                    type="button"
+                    onClick={() => void changeStatus(service)}
+                    disabled={submitting}
+                  >
+                    {submitting ? "Salvando…" : "Desativar serviço"}
+                  </button>
+                </div>
+              </section>
+            ) : null}
             <div className="mt-5 border-t border-[var(--border)] pt-4">
               {confirmingDeletion ? (
                 <section aria-labelledby={`delete-service-${service.id}`} className="border-l-2 border-[var(--danger)] pl-4">

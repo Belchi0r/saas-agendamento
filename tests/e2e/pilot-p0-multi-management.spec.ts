@@ -97,8 +97,8 @@ test("keeps three appointments isolated in one device and exchanges a fragment i
   await expect(page.getByRole("status")).toHaveText("Política salva.");
   await page.goto("/admin/servicos");
   const serviceItem=page.locator("li").filter({has:page.getByRole("heading",{name:"Serviço P0 multi"})});
-  page.once("dialog",dialog=>dialog.accept());
   await serviceItem.getByRole("button",{name:"Desativar"}).click();
+  await serviceItem.getByRole("button", { name: "Desativar serviço" }).click();
   await expect(serviceItem.getByLabel("Status: Inativo")).toBeVisible();
 });
 

@@ -6,12 +6,14 @@ export function AdminPageHeader({
   title,
   description,
   actions,
+  showLogout = true,
 }: Readonly<{
   businessName: string | null;
   title: string;
   description?: string | undefined;
   active?: AdminNavigationKey | undefined;
   actions?: React.ReactNode | undefined;
+  showLogout?: boolean | undefined;
 }>) {
   return (
     <header className="border-b border-[var(--v2-border)] pb-5">
@@ -31,7 +33,7 @@ export function AdminPageHeader({
         </div>
         <div className="flex items-center gap-3">
           {actions}
-          <LogoutButton />
+          {showLogout ? <LogoutButton /> : null}
         </div>
       </div>
     </header>

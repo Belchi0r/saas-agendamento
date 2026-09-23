@@ -45,13 +45,19 @@ export function LoginForm() {
   }
 
   return (
-    <form className="mt-8 space-y-5" onSubmit={handleSubmit} noValidate>
+    <form
+      aria-busy={submitting}
+      aria-label="Login administrativo"
+      className="mt-7 space-y-5"
+      noValidate
+      onSubmit={handleSubmit}
+    >
       <div>
-        <label className="block text-sm font-semibold" htmlFor="email">
+        <label className="block text-sm font-semibold text-[var(--v2-text-display)]" htmlFor="email">
           E-mail
         </label>
         <input
-          className="mt-2 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+          className="mt-2 min-h-11 w-full rounded-xl border border-[var(--v2-border)] bg-[var(--v2-surface)] px-3 text-[var(--v2-text-display)] transition-colors placeholder:text-[var(--v2-text-tertiary)] focus:border-[var(--v2-border-active)] focus:outline-none"
           id="email"
           name="email"
           type="email"
@@ -61,11 +67,11 @@ export function LoginForm() {
         />
       </div>
       <div>
-        <label className="block text-sm font-semibold" htmlFor="password">
+        <label className="block text-sm font-semibold text-[var(--v2-text-display)]" htmlFor="password">
           Senha
         </label>
         <input
-          className="mt-2 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+          className="mt-2 min-h-11 w-full rounded-xl border border-[var(--v2-border)] bg-[var(--v2-surface)] px-3 text-[var(--v2-text-display)] transition-colors placeholder:text-[var(--v2-text-tertiary)] focus:border-[var(--v2-border-active)] focus:outline-none"
           id="password"
           name="password"
           type="password"
@@ -74,12 +80,12 @@ export function LoginForm() {
         />
       </div>
       {error ? (
-        <p className="text-sm leading-6 text-[var(--danger)]" role="alert">
+        <p className="rounded-xl border border-[var(--v2-danger)]/25 bg-red-50 px-3 py-2 text-sm leading-6 text-[var(--v2-danger)]" role="alert">
           {error}
         </p>
       ) : null}
       <button
-        className="w-full rounded-md bg-[var(--accent)] px-5 py-3 font-semibold text-white hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-70"
+        className="v2-pressable flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--v2-accent)] px-5 text-sm font-bold text-white hover:bg-[var(--v2-accent-hover)] disabled:cursor-wait disabled:opacity-60"
         type="submit"
         disabled={submitting}
       >

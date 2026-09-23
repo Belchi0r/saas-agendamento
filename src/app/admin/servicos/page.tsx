@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { listAdminServices } from "@/application/services/service-use-cases";
 import { toServiceView } from "@/application/services/service-view";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { ServiceManager } from "@/components/admin/service-manager";
 import { createAdminServiceContext } from "@/infrastructure/composition/service-context";
@@ -60,21 +61,12 @@ export default async function AdminServicesPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
-      <header className="border-b border-[var(--border)] pb-6">
-        <div className="flex items-start justify-between gap-5">
-          <div>
-            <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
-              {pageData.businessName ?? "Área administrativa"}
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Serviços</h1>
-            <p className="mt-3 leading-7 text-[var(--muted)]">
-              Cadastre o preço, a duração e quais serviços estão disponíveis.
-            </p>
-          </div>
-          <LogoutButton />
-        </div>
-      </header>
+    <main className="mx-auto min-h-screen max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10 md:pb-10">
+      <AdminPageHeader
+        businessName={pageData.businessName}
+        title="Serviços"
+        description="Cadastre preço, duração e disponibilidade para novas reservas."
+      />
       <ServiceManager
         initialServices={pageData.services}
         currencyCode={pageData.currencyCode}
