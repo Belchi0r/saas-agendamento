@@ -205,8 +205,9 @@ databaseSuite("Sprint 5.1 cancel and reschedule on real PostgreSQL",()=>{
     const current=await agenda.getCancellationPolicy();
     const disabled=await updateCancellationPolicy(agenda,{enabled:false,noticeMinutes:60,expectedVersion:current.version},NOW);
     expect(disabled).toMatchObject({enabled:false,noticeMinutes:null,version:current.version+1});
-    const enabled=await updateCancellationPolicy(agenda,{enabled:true,noticeMinutes:120,expectedVersion:disabled.version},NOW);
-    expect(enabled).toMatchObject({enabled:true,noticeMinutes:120,version:disabled.version+1});
+    const enabled=await updateCancellationPolicy(agenda,{enabled:true,noticeMinutes:60,expectedVersion:disabled.version},NOW);
+    expect(enabled).toMatchObject({enabled:true,noticeMinutes:60,version:disabled.version+1});
+    await expect(agenda.getCancellationPolicy()).resolves.toMatchObject({enabled:true,noticeMinutes:60,version:enabled.version});
   });
 
   function admin(localTime:string,name:string,key:string){return confirmAdminBooking(booking,command(localTime,name),key,secrets.idempotencyPepper,NOW);}
