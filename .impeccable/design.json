@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-04T21:01:00.000Z",
+  "title": "Design System: Barber SaaS",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Verde Floresta Nobre",
+        "canonical": "#17382B",
+        "tonalRamp": ["#091712", "#0F261D", "#17382B", "#22523F", "#307358", "#539B7D", "#A4CFBD", "#EAF1ED"]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas Pergaminho Quente",
+        "canonical": "#FAF9F5",
+        "tonalRamp": ["#121210", "#2B2A26", "#706E68", "#9C9A92", "#D8D2C7", "#ECEAE3", "#F3F1EC", "#FAF9F5"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Branco Papel Puro",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#1C1B18", "#33312C", "#5C5850", "#8A8478", "#B8B1A2", "#DBD6CB", "#F0EDE6", "#FFFFFF"]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Superfície Sutil",
+        "canonical": "#F3F1EC",
+        "tonalRamp": ["#141412", "#292723", "#57524A", "#857E72", "#B3ABA0", "#D6D1C7", "#ECE9E1", "#F3F1EC"]
+      },
+      "text-display": {
+        "role": "neutral",
+        "displayName": "Preto Carvão Quente",
+        "canonical": "#121210",
+        "tonalRamp": ["#0A0A08", "#121210", "#292924", "#4A4A42", "#737367", "#A1A192", "#D1D1C4", "#F5F5ED"]
+      },
+      "text-body": {
+        "role": "neutral",
+        "displayName": "Cinza Corpo Escuro",
+        "canonical": "#2B2A26",
+        "tonalRamp": ["#141412", "#2B2A26", "#45433D", "#66635A", "#8C887C", "#B5B0A3", "#D9D5CB", "#F2EFE9"]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Vermelho Alerta",
+        "canonical": "#8A2626",
+        "tonalRamp": ["#3D1010", "#5E1919", "#8A2626", "#A83E3E", "#C45E5E", "#DC8686", "#EDB5B5", "#FAEEEE"]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Âmbar Operacional",
+        "canonical": "#996417",
+        "tonalRamp": ["#3B2609", "#633F0F", "#996417", "#B87F28", "#D49D46", "#E8BD74", "#F4DAA8", "#FCF6EB"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Monumental",
+        "purpose": "Horários de atendimento de grande impacto e datas comemorativas na tela de gestão."
+      },
+      "headline": {
+        "displayName": "Headline Editorial",
+        "purpose": "Títulos principais das etapas públicas e cabeçalhos operacionais."
+      },
+      "title": {
+        "displayName": "Título de Seção e Card",
+        "purpose": "Nomes de serviços, títulos de modais e identificadores de grupos."
+      },
+      "body": {
+        "displayName": "Corpo Editorial",
+        "purpose": "Leitura corrente, descrições de serviços e orientações ao cliente."
+      },
+      "label": {
+        "displayName": "Kicker / Rótulo Superior",
+        "purpose": "Kickers superiores em caixa alta com rastreamento aberto (0.24em)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "subtle-ambient",
+        "value": "0 4px 24px -4px rgba(18, 18, 16, 0.05), 0 1px 3px rgba(18, 18, 16, 0.03)",
+        "purpose": "Sombra canônica tonal suave para cartões de destaque, modais e barra móvel fixa."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-tactile",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Curva elástica tátil para transição de toque e feedback imediato no polegar."
+      },
+      {
+        "name": "duration-tactile",
+        "value": "120ms",
+        "purpose": "Duração padronizada para microinterações táteis e compressão física."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Botão principal de confirmação e avanço de etapa.",
+      "html": "<button class=\"ds-btn-primary\">Confirmar horário →</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; background-color: #17382B; color: #FFFFFF; font-family: Inter, -apple-system, sans-serif; font-size: 15px; font-weight: 600; padding: 14px 24px; min-height: 48px; border: none; border-radius: 12px; cursor: pointer; transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease; } .ds-btn-primary:hover { background-color: #0F261D; } .ds-btn-primary:active { transform: scale(0.985); } .ds-btn-primary:focus-visible { outline: 2px solid #17382B; outline-offset: 3px; }"
+    },
+    {
+      "name": "Time Slot Button",
+      "kind": "button",
+      "refersTo": "button-slot",
+      "description": "Botão seletor de horário tátil com números tabulares.",
+      "html": "<button class=\"ds-slot-btn\"><span class=\"ds-slot-time\">14:30</span></button>",
+      "css": ".ds-slot-btn { display: inline-flex; align-items: center; justify-content: center; background-color: #FFFFFF; color: #2B2A26; font-family: Inter, -apple-system, sans-serif; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 44px; min-width: 80px; padding: 10px 16px; border: 1px solid rgba(18, 18, 16, 0.12); border-radius: 8px; cursor: pointer; transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease; } .ds-slot-btn:hover { border-color: #17382B; color: #17382B; } .ds-slot-btn:active { transform: scale(0.985); } .ds-slot-btn.ds-selected { background-color: #17382B; color: #FFFFFF; border-color: #17382B; }"
+    },
+    {
+      "name": "Service Card",
+      "kind": "card",
+      "refersTo": "card-service",
+      "description": "Cartão editorial de serviço com preço tabular e seletor circular.",
+      "html": "<div class=\"ds-service-card ds-selected\"><div class=\"ds-service-header\"><span class=\"ds-service-title\">Corte Clássico</span><span class=\"ds-service-price\">R$ 50,00</span></div><p class=\"ds-service-desc\">Alinhamento e acabamento tradicional com toalha quente.</p><div class=\"ds-service-meta\"><span class=\"ds-service-duration\">45 min</span><span class=\"ds-radio-dot\"></span></div></div>",
+      "css": ".ds-service-card { background: #FFFFFF; border: 1px solid rgba(18, 18, 16, 0.08); border-radius: 16px; padding: 20px; cursor: pointer; transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease; font-family: Inter, -apple-system, sans-serif; } .ds-service-card:active { transform: scale(0.985); } .ds-service-card.ds-selected { border: 2px solid #17382B; } .ds-service-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; } .ds-service-title { font-size: 17px; font-weight: 600; color: #121210; } .ds-service-price { font-size: 16px; font-weight: 700; color: #17382B; font-variant-numeric: tabular-nums; } .ds-service-desc { font-size: 14px; color: #706E68; margin: 0 0 12px 0; line-height: 1.4; } .ds-service-meta { display: flex; justify-content: space-between; align-items: center; } .ds-service-duration { font-size: 12px; font-weight: 600; color: #6B6860; letter-spacing: 0.05em; text-transform: uppercase; } .ds-radio-dot { width: 18px; height: 18px; border-radius: 9999px; border: 2px solid #17382B; background-color: #17382B; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Campo de texto com kicker superior em caixa alta e foco primário.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\">SEU NOME COMPLETO</label><input type=\"text\" class=\"ds-input\" placeholder=\"Ex: Roberto Silva\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 400px; font-family: Inter, -apple-system, sans-serif; } .ds-label { font-size: 11px; font-weight: 600; color: #6B6860; letter-spacing: 0.24em; text-transform: uppercase; } .ds-input { height: 48px; border: 1px solid rgba(18, 18, 16, 0.12); border-radius: 12px; padding: 0 16px; font-size: 15px; color: #121210; background: #FFFFFF; outline: none; transition: border-color 120ms ease; } .ds-input:focus { border-color: #17382B; outline: 2px solid #17382B; outline-offset: 3px; }"
+    },
+    {
+      "name": "Status Editorial Dot",
+      "kind": "chip",
+      "refersTo": "status-dot",
+      "description": "Marcador pontual de status operacional sem invólucro de badge.",
+      "html": "<div class=\"ds-status-badge\"><span class=\"ds-status-dot ds-status-confirmed\"></span><span class=\"ds-status-text\">Confirmado</span></div>",
+      "css": ".ds-status-badge { display: inline-flex; align-items: center; gap: 8px; font-family: Inter, -apple-system, sans-serif; font-size: 13px; font-weight: 600; color: #2B2A26; } .ds-status-dot { width: 8px; height: 8px; border-radius: 9999px; } .ds-status-confirmed { background-color: #17382B; } .ds-status-cancelled { background-color: #8A2626; } .ds-status-warning { background-color: #996417; }"
+    },
+    {
+      "name": "Mobile Sticky Bar",
+      "kind": "nav",
+      "refersTo": "sticky-bar",
+      "description": "Barra ergonômica de rodapé para dispositivos móveis com resumo e CTA.",
+      "html": "<div class=\"ds-sticky-bar\"><div class=\"ds-sticky-info\"><span class=\"ds-sticky-kicker\">SERVIÇO ESCOLHIDO</span><span class=\"ds-sticky-title\">Barba Terapia · R$ 35,00</span></div><button class=\"ds-btn-primary\">Continuar →</button></div>",
+      "css": ".ds-sticky-bar { display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid rgba(18, 18, 16, 0.08); padding: 12px 20px; min-height: 72px; width: 100%; box-shadow: 0 -4px 16px rgba(18, 18, 16, 0.03); font-family: Inter, -apple-system, sans-serif; } .ds-sticky-info { display: flex; flex-direction: column; gap: 2px; } .ds-sticky-kicker { font-size: 10px; font-weight: 600; color: #6B6860; letter-spacing: 0.24em; text-transform: uppercase; } .ds-sticky-title { font-size: 14px; font-weight: 600; color: #121210; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Oficina Editorial (The Editorial Workshop)",
+    "overview": "O sistema visual rejeita com firmeza os arquétipos estéreis de SaaS genéricos (gradientes artificiais, fundos roxos elétricos, cartões cinzentos sem hierarquia e badges de status estilo bootstrap). Sua identidade ancora-se na sofisticação de uma publicação impressa de alta linhagem unida à exatidão de um caderno de alfaiate. O fundo quente em pergaminho suave (#FAF9F5) acolhe a leitura, enquanto o verde floresta nobre (#17382B) age como tinta de precisão para sinalizar autoridade e confirmação.",
+    "keyCharacteristics": [
+      "Atmosfera Quente e Sóbria: Canvas claro natural com tipografia escura de alto contraste e legibilidade impecável sob luz solar direta.",
+      "Tipografia com Presença de Imprensa: Hierarquia arrojada com números monumentais para datas e horários operacionais críticos.",
+      "Microinteração Háptica: Compressão elástica e tátil em alvos de clique que transmitem solidez física.",
+      "Austeridade Ornamental: Nenhuma sombra exagerada, nenhum degradê decorativo; divisões desenhadas por contraste tonal e linhas translúcidas de precisão."
+    ],
+    "rules": [
+      {
+        "name": "The Rarity of Green Rule",
+        "body": "O verde floresta nobre (#17382B) ocupa no máximo 10% da superfície visual de qualquer tela. Sua força decorre exclusivamente da sua raridade; se tudo for verde, nada terá prioridade.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Contrast Rule",
+        "body": "Elementos de conteúdo nunca repousam sobre branco puro estéril (#FFFFFF) sem um contorno estrutural translúcido (rgba(18, 18, 16, 0.08)) ou sem a presença do canvas quente (#FAF9F5) ao redor.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Precision Rule",
+        "body": "Qualquer elemento que envolva horário, data numérica ou valor monetário (R$ 45,00) deve obrigatoriamente declarar tabular-nums. O alinhamento vertical dos dígitos não pode oscilar.",
+        "section": "typography"
+      },
+      {
+        "name": "The Kicker Hierarchy Rule",
+        "body": "Kickers sempre precedem o título principal em caixa alta, rastreamento aberto (tracking-[0.24em]) e cor terciária (#6B6860), ancorando o olhar antes da leitura do título.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Black-Shadows Rule",
+        "body": "Sombras pretas duras e saturadas (shadow-2xl genéricas) são expressamente proibidas. A profundidade resulta da sobreposição de planos de cor e linhas finas de delimitação.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Grounded Surface Rule",
+        "body": "Cartões inativos repousam planos sobre o canvas. Apenas itens ativamente manipulados ou modais sobrepostos recebem elevação suave.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do manter rigorosamente números e preços em formatação tabular (tabular-nums).",
+      "Do reservar o verde floresta #17382B estritamente para o objetivo principal da tela ou confirmação ativa.",
+      "Do preservar a transição tátil scale(0.985) em 120ms para todos os alvos de clique e botões.",
+      "Do utilizar alvos de toque generosos de pelo menos 48px em smartphones.",
+      "Do utilizar textos curtos, naturais e objetivos em português do Brasil ('Confirmar horário', 'Remarcar', 'Selecionar')."
+    ],
+    "donts": [
+      "Don't utilizar sombras pretas duras (shadow-xl ou shadow-2xl convencionais).",
+      "Don't utilizar gradientes coloridos, fundos decorativos de neon ou efeitos artificiais de vidro translúcido.",
+      "Don't utilizar badges estilo pílula grossa saturada para status; use sempre o ponto editorial (• Status).",
+      "Don't exibir animações lentas ou ornamentais que posterguem o carregamento ou a ação do cliente.",
+      "Don't forçar telas de login ou cadastro de cliente em fluxos de agendamento público."
+    ]
+  }
+}
+
