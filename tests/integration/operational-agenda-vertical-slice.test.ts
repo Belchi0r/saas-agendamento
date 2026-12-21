@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 vi.mock("server-only", () => ({}));
 
-import { listOperationalDay, transitionOperationalAppointment } from "@/application/agenda/operational-agenda-use-cases";
+import { listOperationalDay, transitionOperationalAppointment, updateCancellationPolicy } from "@/application/agenda/operational-agenda-use-cases";
 import { cancelAppointment } from "@/application/appointments/appointment-management-use-cases";
 import { confirmAdminBooking, confirmPublicBooking } from "@/application/booking/public-booking-use-cases";
 import type { PublicBookingCommand } from "@/domain/booking/public-booking";
@@ -193,6 +193,50 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     expect(await other.findAppointment(created.appointment.appointmentId)).toBeNull();
     expect(await other.listCustomers("Escopado")).toEqual([]);
     expect(await other.listAppointments(new Date("2026-08-31T00:00:00Z"), new Date("2026-09-01T00:00:00Z"))).toEqual([]);
+  });
+
+  it("persists cancellation policy updates, optimistic locking, and BusinessScope isolation", async () => {
+    const initial = await agenda.getCancellationPolicy();
+    expect(initial).toEqual({ enabled: false, noticeMinutes: null, version: 1 });
+
+    const enabled = await updateCancellationPolicy(
+      agenda,
+      { enabled: true, noticeMinutes: 60, expectedVersion: 1 },
+      NOW,
+    );
+    expect(enabled).toEqual({ enabled: true, noticeMinutes: 60, version: 2 });
+    expect(await agenda.getCancellationPolicy()).toEqual(enabled);
+
+    await expect(
+      updateCancellationPolicy(
+        agenda,
+        { enabled: false, noticeMinutes: null, expectedVersion: 1 },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "CANCELLATION_POLICY_CONFLICT", status: 409 });
+
+    const disabled = await updateCancellationPolicy(
+      agenda,
+      { enabled: false, noticeMinutes: 90, expectedVersion: 2 },
+      NOW,
+    );
+    expect(disabled).toEqual({ enabled: false, noticeMinutes: null, version: 3 });
+
+    const other = new PostgresOperationalAgendaRepository(
+      runtime,
+      businessScopeFromServer(OTHER_BUSINESS, "admin-auth-user"),
+    );
+    await expect(other.getCancellationPolicy()).rejects.toMatchObject({
+      code: "CANCELLATION_POLICY_NOT_FOUND",
+      status: 404,
+    });
+    await expect(
+      updateCancellationPolicy(
+        other,
+        { enabled: true, noticeMinutes: 30, expectedVersion: 3 },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "CANCELLATION_POLICY_CONFLICT", status: 409 });
   });
 
   function admin(localTime: string, name: string, whatsapp: string, key: string) {
