@@ -99,7 +99,7 @@ Cobertura nova ou adaptada inclui:
 
 ## Evidência visual
 
-As capturas estão documentadas em evidence/sprint-4-2/README.md:
+As capturas estão documentadas em [docs/assets/product/sprint-4-2/README.md](../../assets/product/sprint-4-2/README.md):
 
 - admin-services-mobile.png;
 - weekly-summary-mobile.png;
@@ -149,7 +149,7 @@ A inspeção visual revelou e permitiu corrigir antes do fechamento: item de nav
 ### Relatório e evidências
 
 - SPRINT_4_2_PRODUCT_UX_REPORT.md
-- evidence/sprint-4-2/README.md
+- docs/assets/product/sprint-4-2/README.md
 - os cinco PNGs citados na seção de evidência visual.
 
 ## Riscos e itens adiados

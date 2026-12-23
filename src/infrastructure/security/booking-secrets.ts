@@ -6,7 +6,9 @@ export const BOOKING_TOKEN_BYTES = 32;
 export const BOOKING_ENVELOPE_TTL_MS = 24 * 60 * 60 * 1_000;
 export const BOOKING_RECEIPT_TTL_MS = 72 * 60 * 60 * 1_000;
 export const CAPABILITY_COOKIE_NAME = "booking_cap";
+export const CAPABILITY_COOKIE_PREFIX = `${CAPABILITY_COOKIE_NAME}_`;
 export const CAPABILITY_COOKIE_MAX_AGE_SECONDS = 600;
+export const MANAGEMENT_HANDLE_PATTERN = /^[A-Za-z0-9_-]{24}$/;
 
 export type BookingSecrets = Readonly<{
   tokenPepper: Buffer;
@@ -27,8 +29,22 @@ export type CapabilityCookiePayload = Readonly<{
 export function generateManagementToken(): string {
   return randomBytes(BOOKING_TOKEN_BYTES).toString("base64url");
 }
-export function serializeCapabilityCookie(value: string): string {
-  return `${CAPABILITY_COOKIE_NAME}=${value}; Path=/; Max-Age=${CAPABILITY_COOKIE_MAX_AGE_SECONDS}; HttpOnly; Secure; SameSite=Strict`;
+export function managementHandleForCapability(
+  capability: Pick<CapabilityCookiePayload, "tokenRef" | "tokenVersion">,
+  signingKey: Buffer,
+): string {
+  return createHmac("sha256", signingKey)
+    .update(`booking-management-handle/v1|${capability.tokenRef}|${capability.tokenVersion}`, "utf8")
+    .digest()
+    .subarray(0, 18)
+    .toString("base64url");
+}
+export function capabilityCookieName(handle: string): string {
+  if (!MANAGEMENT_HANDLE_PATTERN.test(handle)) throw new Error("INVALID_MANAGEMENT_HANDLE");
+  return `${CAPABILITY_COOKIE_PREFIX}${handle}`;
+}
+export function serializeCapabilityCookie(value: string, handle: string): string {
+  return `${capabilityCookieName(handle)}=${value}; Path=/; Max-Age=${CAPABILITY_COOKIE_MAX_AGE_SECONDS}; HttpOnly; Secure; SameSite=Strict`;
 }
 export function secretHmac(secret: string, pepper: Buffer): Buffer {
   return createHmac("sha256", pepper).update(secret, "utf8").digest();

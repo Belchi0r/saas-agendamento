@@ -17,9 +17,9 @@ test.describe.serial("Sprint 3 date exceptions and blocked periods", () => {
     await page.getByRole("button", { name: "Entrar" }).click();
 
     await page.getByRole("link", { name: "Menu" }).click();
-    await page.getByRole("link", { name: "Datas especiais" }).click();
+    await page.getByRole("link", { name: "Folgas" }).click();
     await expect(
-      page.getByRole("heading", { name: "Datas especiais", level: 1 }),
+      page.getByRole("heading", { name: "Folgas", level: 1 }),
     ).toBeVisible();
     const authenticatedResponse = await page.goto("/admin/datas-especiais");
     expect(authenticatedResponse?.headers()["cache-control"]).toContain("private");

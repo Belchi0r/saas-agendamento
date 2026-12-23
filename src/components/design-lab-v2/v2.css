@@ -1,0 +1,59 @@
+/* Design Lab V2 - Direção Visual Premium Apple / Vercel / Linear */
+
+:root {
+  /* Canvas nobre aquecido */
+  --v2-canvas: #FAF9F5;
+  --v2-surface: #FFFFFF;
+  --v2-surface-subtle: #F3F1EC;
+  --v2-surface-active: #ECEAE3;
+
+  /* Tipografia intencional */
+  --v2-text-display: #121210;
+  --v2-text-body: #2B2A26;
+  --v2-text-muted: #76736A;
+  --v2-text-tertiary: #A4A196;
+
+  /* Verde Floresta Edmar */
+  --v2-accent: #17382B;
+  --v2-accent-hover: #10291F;
+  --v2-accent-tint: #EAF1ED;
+
+  /* Divisores imperceptíveis */
+  --v2-border: rgba(18, 18, 16, 0.07);
+  --v2-border-hover: rgba(18, 18, 16, 0.15);
+
+  /* Fontes do sistema refinadas */
+  --v2-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --v2-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.dl-v2-scope {
+  font-family: var(--v2-font);
+  background-color: var(--v2-canvas);
+  color: var(--v2-text-body);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.014em;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Microinterações sutis */
+.v2-pressable {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, opacity 120ms ease;
+  user-select: none;
+}
+
+.v2-pressable:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-pressable {
+    transition: none !important;
+    transform: none !important;
+  }
+}

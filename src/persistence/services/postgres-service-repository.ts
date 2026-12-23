@@ -12,6 +12,7 @@ import type {
 import { ApplicationError } from "@/shared/errors/application-error";
 
 import { businesses, services } from "../database/schema";
+import { findPostgresError } from "../database/postgres-error";
 import type * as schema from "../database/schema";
 
 type AppDatabase = NodePgDatabase<typeof schema>;
@@ -145,6 +146,38 @@ export class PostgresServiceRepository implements ServiceRepository {
       .returning();
 
     return this.requireUpdated(updated);
+  }
+
+  async deleteUnused(id: string): Promise<void> {
+    try {
+      const [deleted] = await this.database
+        .delete(services)
+        .where(
+          and(
+            eq(services.businessId, this.scope.businessId),
+            eq(services.id, id),
+          ),
+        )
+        .returning({ id: services.id });
+
+      if (!deleted) {
+        throw new ApplicationError(
+          "SERVICE_NOT_FOUND",
+          "O serviço não foi encontrado.",
+          404,
+        );
+      }
+    } catch (error) {
+      if (findPostgresError(error)?.code === "23503") {
+        throw new ApplicationError(
+          "SERVICE_HAS_APPOINTMENTS",
+          "Este serviço já possui agendamentos e não pode ser excluído. Desative-o para impedir novos agendamentos.",
+          409,
+        );
+      }
+
+      throw error;
+    }
   }
 
   private requireUpdated(

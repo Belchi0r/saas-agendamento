@@ -1,4 +1,5 @@
 import {
+  deleteUnusedService,
   setServiceActive,
   updateService,
 } from "@/application/services/service-use-cases";
@@ -50,6 +51,31 @@ export async function PATCH(
       );
     }
 
+    return authenticatedError(error);
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ serviceId: string }> },
+): Promise<Response> {
+  try {
+    assertTrustedMutationRequest(request, getSecurityEnv().APP_ORIGIN);
+    const serviceId = serviceIdSchema.safeParse((await params).serviceId);
+
+    if (!serviceId.success) {
+      throw new ApplicationError(
+        "SERVICE_INPUT_INVALID",
+        "Revise os dados do serviço.",
+        400,
+      );
+    }
+
+    const context = await createAdminServiceContext();
+    await deleteUnusedService(context.services, serviceId.data);
+
+    return authenticatedJson({ deleted: true });
+  } catch (error) {
     return authenticatedError(error);
   }
 }

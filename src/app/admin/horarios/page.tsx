@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getWeeklyAvailability } from "@/application/availability/weekly-availability-use-cases";
 import { toWeeklyAvailabilityView } from "@/application/availability/weekly-availability-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { WeeklyAvailabilityManager } from "@/components/admin/weekly-availability-manager";
 import { createAdminAvailabilityContext } from "@/infrastructure/composition/availability-context";
@@ -59,24 +59,12 @@ export default async function AdminAvailabilityPage() {
   if (!pageData) throw new Error("Admin availability context was not resolved.");
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
-      <header className="border-b border-[var(--border)] pb-6">
-        <div className="flex items-start justify-between gap-5">
-          <div>
-            <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
-              {pageData.businessName ?? "Área administrativa"}
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-              Horários padrão
-            </h1>
-            <p className="mt-3 leading-7 text-[var(--muted)]">
-              Defina quando o negócio trabalha e onde existem pausas na semana.
-            </p>
-          </div>
-          <LogoutButton />
-        </div>
-        <AdminNavigation active="menu" />
-      </header>
+    <main className="mx-auto min-h-screen max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10 md:pb-10">
+      <AdminPageHeader
+        businessName={pageData.businessName}
+        title="Horários"
+        description="Defina sua rotina de trabalho e pausas recorrentes."
+      />
 
       <WeeklyAvailabilityManager initialAvailability={pageData.availability} />
     </main>

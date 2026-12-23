@@ -13,6 +13,13 @@ function migrationSql(): string {
     .replace(/^\s*--.*$/gm, "");
 }
 
+function readMigration(name: string): string {
+  return readFileSync(
+    join(process.cwd(), "supabase", "migrations", name),
+    "utf8",
+  );
+}
+
 describe("official migration contract", () => {
   it("keeps domain objects private and managed schemas untouched", () => {
     const sql = migrationSql();
@@ -26,7 +33,10 @@ describe("official migration contract", () => {
     const sql = migrationSql();
 
     expect(sql).not.toMatch(/grant\s+all/i);
-    expect(sql).not.toMatch(/grant\s+delete\s+on\s+app_private\.(business|service)/i);
+    expect(sql).not.toMatch(/grant\s+delete\s+on\s+app_private\.business/i);
+    expect(sql).toMatch(
+      /grant\s+delete\s+on\s+app_private\.service\s+to\s+barber_runtime/i,
+    );
     expect(sql).toMatch(
       /grant\s+delete\s+on\s+app_private\.weekly_working_window\s+to\s+barber_runtime/i,
     );
@@ -100,9 +110,8 @@ describe("official migration contract", () => {
     expect(sql).toMatch(
       /create\s+constraint\s+trigger\s+schedule_occupancy_owner_guard[\s\S]*deferrable\s+initially\s+deferred/i,
     );
-    expect(sql).toMatch(
-      /grant\s+update\s*\(\s*occupied_period,\s*released_at\s*\)\s*on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is,
-    );
+    expect(sql).toMatch(/grant\s+update\s*\(\s*occupied_period\s*\)\s*on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is);
+    expect(sql).toMatch(/grant\s+update\s*\(\s*released_at\s*\)\s+on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is);
     expect(sql).toMatch(
       /revoke\s+delete\s+on\s+app_private\.schedule_occupancy\s+from\s+barber_runtime/i,
     );
@@ -132,5 +141,27 @@ describe("official migration contract", () => {
     expect(sql).toContain("idempotency_request_business_operation_key_unique");
     expect(sql).toContain("idempotency_request_envelope_shape");
     expect(sql).not.toMatch(/raw_token|token_plaintext|pepper/i);
+  });
+
+  it("grants only the policy columns required by the pilot cancellation editor", () => {
+    const sql = migrationSql();
+    expect(sql).toMatch(/grant\s+update\s*\(\s*cancellation_enabled\s*,\s*cancellation_notice_minutes\s*,\s*version\s*,\s*updated_at\s*\)\s*on\s+app_private\.business_scheduling_policy\s+to\s+barber_runtime/is);
+  });
+
+  it("repairs the recorded Sprint 5.1 grants forward-only and without broader access", () => {
+    const repair = readMigration(
+      "20260923154153_restore_sprint_5_1_runtime_update_grants.sql",
+    );
+
+    expect(repair).toMatch(
+      /grant\s+update\s*\(\s*scheduled_start_at\s*,\s*scheduled_end_at\s*,\s*occupied_start_at\s*,\s*occupied_end_at\s*,\s*timezone_snapshot\s*,\s*local_date_snapshot\s*,\s*local_time_snapshot\s*,\s*utc_offset_minutes_snapshot\s*\)\s*on\s+app_private\.appointment\s+to\s+barber_runtime/is,
+    );
+    expect(repair).toMatch(
+      /grant\s+update\s*\(\s*occupied_period\s*\)\s*on\s+app_private\.schedule_occupancy\s+to\s+barber_runtime/is,
+    );
+    expect(repair).toMatch(
+      /grant\s+update\s*\(\s*cancellation_enabled\s*,\s*cancellation_notice_minutes\s*,\s*version\s*,\s*updated_at\s*\)\s*on\s+app_private\.business_scheduling_policy\s+to\s+barber_runtime/is,
+    );
+    expect(repair).not.toMatch(/grant\s+all|grant\s+delete|to\s+(anon|authenticated|service_role)/i);
   });
 });

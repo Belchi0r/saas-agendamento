@@ -21,7 +21,7 @@ test.describe.serial("Sprint 2 weekly availability vertical slice", () => {
     await page.getByRole("link", { name: "Horários" }).click();
     await expect(page).toHaveURL(/\/admin\/horarios$/);
     await expect(
-      page.getByRole("heading", { name: "Horários padrão", level: 1 }),
+      page.getByRole("heading", { name: "Horários", level: 1 }),
     ).toBeVisible();
 
     const authenticatedResponse = await page.goto("/admin/horarios");

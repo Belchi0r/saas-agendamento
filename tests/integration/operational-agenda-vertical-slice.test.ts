@@ -4,12 +4,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 vi.mock("server-only", () => ({}));
 
-import { listOperationalDay, transitionOperationalAppointment } from "@/application/agenda/operational-agenda-use-cases";
+import { listOperationalDay, transitionOperationalAppointment, updateCancellationPolicy } from "@/application/agenda/operational-agenda-use-cases";
+import { cancelAppointment } from "@/application/appointments/appointment-management-use-cases";
 import { confirmAdminBooking, confirmPublicBooking } from "@/application/booking/public-booking-use-cases";
 import type { PublicBookingCommand } from "@/domain/booking/public-booking";
 import { businessScopeFromServer } from "@/domain/business/business-scope";
 import type { BookingSecrets } from "@/infrastructure/security/booking-secrets";
 import { PostgresOperationalAgendaRepository } from "@/persistence/agenda/postgres-operational-agenda-repository";
+import { PostgresAppointmentManagementRepository } from "@/persistence/appointments/postgres-appointment-management-repository";
 import { PostgresPublicBookingRepository } from "@/persistence/booking/postgres-public-booking-repository";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -36,6 +38,7 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
   const scope = businessScopeFromServer(BUSINESS, "admin-auth-user");
   const booking = new PostgresPublicBookingRepository(runtime, scope);
   const agenda = new PostgresOperationalAgendaRepository(runtime, scope);
+  const management = new PostgresAppointmentManagementRepository(runtime, scope);
 
   beforeAll(async () => {
     await owner.query(`do $$ begin if not exists (select 1 from pg_roles where rolname='${RUNTIME_LOGIN}') then create role ${RUNTIME_LOGIN} login inherit password '${RUNTIME_PASSWORD}'; end if; end $$; alter role ${RUNTIME_LOGIN} login inherit password '${RUNTIME_PASSWORD}'; grant barber_runtime to ${RUNTIME_LOGIN};`);
@@ -77,30 +80,56 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     expect(counts.rows[0]).toEqual({ appointments:1,customers:1,occupancies:1,receipts:1 });
   });
 
-  it("completes and marks no-show while preserving occupancy", async () => {
-    const completed = await admin("09:00", "Concluído", "+5561999991010", "s5-complete-0000001");
-    const noShow = await admin("10:00", "Ausente", "+5561999991011", "s5-noshow-00000001");
-    await transitionOperationalAppointment(agenda, { appointmentId: completed.appointment.appointmentId, expectedVersion: 1, action: "complete" }, NOW);
-    await transitionOperationalAppointment(agenda, { appointmentId: noShow.appointment.appointmentId, expectedVersion: 1, action: "no-show" }, NOW);
-    const rows = await owner.query(`select a.status,a.version,o.released_at,e.event_type,e.actor_type from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id join app_private.appointment_event e on e.appointment_id=a.id and e.appointment_version=2 order by a.scheduled_start_at`);
-    expect(rows.rows).toEqual([
-      expect.objectContaining({ status:"COMPLETED",version:2,released_at:null,event_type:"COMPLETED",actor_type:"ADMIN" }),
-      expect.objectContaining({ status:"NO_SHOW",version:2,released_at:null,event_type:"NO_SHOW",actor_type:"ADMIN" }),
-    ]);
+  it.each([
+    ["complete", "COMPLETED", "before", new Date("2026-08-31T11:59:59.999Z"), false],
+    ["complete", "COMPLETED", "at-start", new Date("2026-08-31T12:00:00.000Z"), true],
+    ["complete", "COMPLETED", "after", new Date("2026-08-31T12:00:00.001Z"), true],
+    ["no-show", "NO_SHOW", "before", new Date("2026-08-31T11:59:59.999Z"), false],
+    ["no-show", "NO_SHOW", "at-start", new Date("2026-08-31T12:00:00.000Z"), true],
+    ["no-show", "NO_SHOW", "after", new Date("2026-08-31T12:00:00.001Z"), true],
+  ] as const)("enforces %s → %s at %s and preserves occupancy", async (action, status, boundary, occurredAt, allowed) => {
+    const created = await admin("09:00", `${action}-${boundary}`, "+5561999991010", `s501-${action}-${boundary}-000000`);
+    const transition = transitionOperationalAppointment(
+      agenda,
+      { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action },
+      occurredAt,
+    );
+
+    if (!allowed) {
+      await expect(transition).rejects.toMatchObject({ code: "APPOINTMENT_STATUS_TOO_EARLY", status: 409 });
+      const state = await owner.query(`select a.status,a.version,o.released_at from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id where a.id=$1`, [created.appointment.appointmentId]);
+      expect(state.rows[0]).toMatchObject({ status: "CONFIRMED", version: 1, released_at: null });
+      return;
+    }
+
+    await expect(transition).resolves.toMatchObject({ status, version: 2 });
+    const state = await owner.query(`select a.status,a.version,o.released_at,e.event_type,e.actor_type from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id join app_private.appointment_event e on e.appointment_id=a.id and e.appointment_version=2 where a.id=$1`, [created.appointment.appointmentId]);
+    expect(state.rows[0]).toMatchObject({ status, version: 2, released_at: null, event_type: status, actor_type: "ADMIN" });
   });
 
   it("cancels as ADMIN and releases occupancy without deleting history", async () => {
     const created = await admin("09:00", "Cancelado", "+5561999991020", "s5-cancel-00000001");
-    const transitioned = await transitionOperationalAppointment(agenda, { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action: "cancel" }, NOW);
-    expect(transitioned).toMatchObject({ status:"CANCELLED",version:2,cancellationActor:"ADMIN" });
+    const transitioned = await cancelAppointment(management, { actor:"ADMIN",appointmentId:created.appointment.appointmentId,expectedVersion:1 }, NOW);
+    expect(transitioned).toMatchObject({ status:"CANCELLED",version:2 });
     const state = await owner.query(`select a.cancelled_at,o.released_at,(select count(*)::int from app_private.appointment_event e where e.appointment_id=a.id) events from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id where a.id=$1`, [created.appointment.appointmentId]);
     expect(state.rows[0]).toMatchObject({ cancelled_at: NOW, released_at: NOW, events:2 });
   });
 
+  it("rejects an administrative cancellation at the appointment start and preserves occupancy", async () => {
+    const created = await admin("09:00", "Fechamento pendente", "+5561999991021", "s5-past-cancel-0001");
+    await expect(cancelAppointment(management, {
+      actor:"ADMIN", appointmentId:created.appointment.appointmentId, expectedVersion:1,
+    }, new Date("2026-08-31T12:00:00Z"))).rejects.toMatchObject({
+      code:"APPOINTMENT_ALREADY_STARTED", status:409,
+    });
+    const state = await owner.query(`select a.status,a.version,o.released_at from app_private.appointment a join app_private.schedule_occupancy o on o.appointment_id=a.id where a.id=$1`, [created.appointment.appointmentId]);
+    expect(state.rows[0]).toMatchObject({ status:"CONFIRMED", version:1, released_at:null });
+  });
+
   it("rejects invalid or stale transitions", async () => {
     const created = await admin("09:00", "Imutável", "+5561999991030", "s5-invalid-0000001");
-    await transitionOperationalAppointment(agenda, { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action: "complete" }, NOW);
-    await expect(transitionOperationalAppointment(agenda, { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action: "cancel" }, NOW)).rejects.toMatchObject({ code:"APPOINTMENT_TRANSITION_CONFLICT",status:409 });
+    await transitionOperationalAppointment(agenda, { appointmentId: created.appointment.appointmentId, expectedVersion: 1, action: "complete" }, new Date("2026-08-31T12:00:00Z"));
+    await expect(cancelAppointment(management, { actor:"ADMIN",appointmentId:created.appointment.appointmentId,expectedVersion:1 }, NOW)).rejects.toMatchObject({ code:"APPOINTMENT_STATUS_INVALID",status:409 });
   });
 
   it("lets exactly one admin booking win against another admin", async () => {
@@ -143,8 +172,19 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     await owner.query(`update app_private.service set name='Nome novo',price_minor=9000,duration_minutes=60,version=2 where id=$1`, [SERVICE]);
     const customers = await agenda.listCustomers("99991060");
     expect(customers).toHaveLength(2);
+    expect(await agenda.listCustomers("(61) 99999-1060")).toHaveLength(2);
     const historical = await agenda.findAppointment(first.appointment.appointmentId);
     expect(historical).toMatchObject({ serviceName:"Corte original",priceMinor:5000,durationMinutes:45 });
+  });
+
+  it("lists customers with the nearest future appointment first, then customers without one", async () => {
+    await admin("10:00", "Depois", "+5561999991061", "s5-customers-later-01");
+    await admin("09:00", "Primeiro", "+5561999991062", "s5-customers-first-01");
+    const withoutFuture = await admin("11:00", "Sem futuro", "+5561999991063", "s5-customers-none-001");
+    await cancelAppointment(management, { actor:"ADMIN", appointmentId:withoutFuture.appointment.appointmentId, expectedVersion:1 }, NOW);
+
+    const customers = await agenda.listCustomers("", NOW);
+    expect(customers.map((customer) => customer.name)).toEqual(["Primeiro", "Depois", "Sem futuro"]);
   });
 
   it("enforces BusinessScope on agenda, details and customers", async () => {
@@ -153,6 +193,50 @@ databaseSuite("Sprint 5 operational agenda on real PostgreSQL", () => {
     expect(await other.findAppointment(created.appointment.appointmentId)).toBeNull();
     expect(await other.listCustomers("Escopado")).toEqual([]);
     expect(await other.listAppointments(new Date("2026-08-31T00:00:00Z"), new Date("2026-09-01T00:00:00Z"))).toEqual([]);
+  });
+
+  it("persists cancellation policy updates, optimistic locking, and BusinessScope isolation", async () => {
+    const initial = await agenda.getCancellationPolicy();
+    expect(initial).toEqual({ enabled: false, noticeMinutes: null, version: 1 });
+
+    const enabled = await updateCancellationPolicy(
+      agenda,
+      { enabled: true, noticeMinutes: 60, expectedVersion: 1 },
+      NOW,
+    );
+    expect(enabled).toEqual({ enabled: true, noticeMinutes: 60, version: 2 });
+    expect(await agenda.getCancellationPolicy()).toEqual(enabled);
+
+    await expect(
+      updateCancellationPolicy(
+        agenda,
+        { enabled: false, noticeMinutes: null, expectedVersion: 1 },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "CANCELLATION_POLICY_CONFLICT", status: 409 });
+
+    const disabled = await updateCancellationPolicy(
+      agenda,
+      { enabled: false, noticeMinutes: 90, expectedVersion: 2 },
+      NOW,
+    );
+    expect(disabled).toEqual({ enabled: false, noticeMinutes: null, version: 3 });
+
+    const other = new PostgresOperationalAgendaRepository(
+      runtime,
+      businessScopeFromServer(OTHER_BUSINESS, "admin-auth-user"),
+    );
+    await expect(other.getCancellationPolicy()).rejects.toMatchObject({
+      code: "CANCELLATION_POLICY_NOT_FOUND",
+      status: 404,
+    });
+    await expect(
+      updateCancellationPolicy(
+        other,
+        { enabled: true, noticeMinutes: 30, expectedVersion: 3 },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "CANCELLATION_POLICY_CONFLICT", status: 409 });
   });
 
   function admin(localTime: string, name: string, whatsapp: string, key: string) {

@@ -50,6 +50,24 @@ export function findNextOperationalAppointment(
   ) ?? null;
 }
 
+export function hasAppointmentStarted(scheduledStartAt: Date, now = new Date()): boolean {
+  return now.getTime() >= scheduledStartAt.getTime();
+}
+
+export function assertOperationalTransitionTime(
+  toStatus: "COMPLETED" | "NO_SHOW",
+  scheduledStartAt: Date,
+  now: Date,
+): void {
+  if (!hasAppointmentStarted(scheduledStartAt, now)) {
+    throw new ApplicationError(
+      "APPOINTMENT_STATUS_TOO_EARLY",
+      "Aguarde o início do horário para atualizar este atendimento.",
+      409,
+    );
+  }
+}
+
 export async function getOperationalAppointment(repository: OperationalAgendaRepository, id: string) {
   const appointment = await repository.findAppointment(id);
   if (!appointment) throw new ApplicationError("APPOINTMENT_NOT_FOUND", "Agendamento não encontrado.", 404);
@@ -61,15 +79,30 @@ export function transitionOperationalAppointment(
   input: Readonly<{
     appointmentId: string;
     expectedVersion: number;
-    action: "complete" | "no-show" | "cancel";
+    action: "complete" | "no-show";
   }>,
   now = new Date(),
 ): Promise<OperationalAppointment> {
-  const toStatus = ({ complete: "COMPLETED", "no-show": "NO_SHOW", cancel: "CANCELLED" } as const)[input.action];
+  const toStatus = ({ complete: "COMPLETED", "no-show": "NO_SHOW" } as const)[input.action];
   return repository.transitionAppointment({
     appointmentId: input.appointmentId,
     expectedVersion: input.expectedVersion,
     toStatus,
+    occurredAt: now,
+  });
+}
+
+export function updateCancellationPolicy(
+  repository: OperationalAgendaRepository,
+  input: Readonly<{ enabled: boolean; noticeMinutes: number | null; expectedVersion: number }>,
+  now = new Date(),
+) {
+  if (input.enabled && (!Number.isInteger(input.noticeMinutes) || (input.noticeMinutes ?? -1) < 0)) {
+    throw new ApplicationError("CANCELLATION_POLICY_INVALID", "Informe a antecedência mínima para cancelamento.", 400);
+  }
+  return repository.updateCancellationPolicy({
+    ...input,
+    noticeMinutes: input.enabled ? input.noticeMinutes : null,
     occurredAt: now,
   });
 }

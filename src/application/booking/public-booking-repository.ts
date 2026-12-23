@@ -64,7 +64,7 @@ export interface PublicBookingRepository {
   loadAvailabilityFacts(serviceId: string, localDate: string): Promise<BookingFacts>;
   transaction<T>(work: (transaction: PublicBookingTransaction) => Promise<T>): Promise<T>;
   exchangeManagementToken(tokenHash: Buffer, usedAt: Date): Promise<ManagementTokenAuthorization | null>;
-  findManagedAppointment(tokenRef: string, tokenVersion: number, appointmentVersion: number): Promise<PublicAppointmentView | null>;
+  findManagedAppointment(tokenRef: string, tokenVersion: number): Promise<PublicAppointmentView | null>;
   rotateManagementToken(input: Readonly<{ appointmentId: string; newTokenId: string; newTokenHash: Buffer; rotatedAt: Date; reason: string }>): Promise<number>;
   revokeManagementToken(appointmentId: string, revokedAt: Date, reason: string): Promise<void>;
 }

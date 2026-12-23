@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: light;
+
   --background: #f5f3ee;
   --foreground: #211f1b;
   --muted: #676157;
@@ -11,6 +12,31 @@
   --accent-strong: #1f433a;
   --danger: #9b2c2c;
   --focus: #2369a8;
+
+  /* ── Tokens Canônicos V2 — Public Booking ── */
+  --v2-canvas: #FAF9F5;
+  --v2-surface: #FFFFFF;
+  --v2-surface-subtle: #F3F1EC;
+  --v2-surface-active: #ECEAE3;
+
+  --v2-text-display: #121210;
+  --v2-text-body: #2B2A26;
+  --v2-text-muted: #706E68;
+  --v2-text-tertiary: #6B6860;
+
+  --v2-accent: #17382B;
+  --v2-accent-hover: #0F261D;
+  --v2-accent-tint: #EAF1ED;
+
+  --v2-border: rgba(18, 18, 16, 0.08);
+  --v2-border-hover: rgba(18, 18, 16, 0.16);
+  --v2-border-active: #17382B;
+
+  --v2-success: #17382B;
+  --v2-danger: #8A2626;
+  --v2-warning: #996417;
+
+  --v2-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
 * {
@@ -50,4 +76,38 @@ textarea {
 
 :focus-visible {
   outline: 2px solid var(--focus);
+}
+
+.public-booking-v2 {
+  color: var(--v2-text-body);
+  font-family: var(--v2-font);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.014em;
+}
+
+.public-booking-v2 :focus-visible {
+  outline-color: var(--v2-accent);
+  outline-offset: 3px;
+}
+
+/* Números tabulares para preços e horários */
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Microinterações táteis padronizadas */
+.v2-pressable {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, opacity 120ms ease;
+  user-select: none;
+}
+
+.v2-pressable:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-pressable {
+    transition: none !important;
+    transform: none !important;
+  }
 }

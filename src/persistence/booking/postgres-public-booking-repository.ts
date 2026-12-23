@@ -18,56 +18,46 @@ export class PostgresPublicBookingRepository implements PublicBookingRepository 
   async loadDateDiscoveryCalendar(range: BookingDateDiscoveryRange): Promise<BookingDateCalendarFacts> {
     const client = await this.pool.connect();
     try {
-      const windows = await client.query<WindowRow>(
-        `select id,business_id,weekday,start_local_time::text,end_local_time::text,created_at,updated_at
-           from app_private.weekly_working_window
-          where business_id=$1 order by weekday,start_local_time,id`,
-        [this.scope.businessId],
+      const result = await client.query<CalendarAggregateRow>(
+        `select
+          coalesce((select jsonb_agg(to_jsonb(w) order by w.weekday,w.start_local_time,w.id)
+            from (select id,business_id,weekday,start_local_time::text,end_local_time::text,created_at,updated_at
+                    from app_private.weekly_working_window where business_id=$1) w), '[]'::jsonb) weekly_working_windows,
+          coalesce((select jsonb_agg(to_jsonb(b) order by b.weekday,b.start_local_time,b.id)
+            from (select id,business_id,weekday,start_local_time::text,end_local_time::text
+                    from app_private.weekly_break where business_id=$1) b), '[]'::jsonb) weekly_breaks,
+          coalesce((select jsonb_agg(jsonb_build_object(
+              'id',e.id,'business_id',e.business_id,'local_date',e.local_date::text,
+              'mode',e.mode,'private_note',e.private_note,'version',e.version,
+              'created_at',e.created_at,'updated_at',e.updated_at,
+              'working_windows',coalesce((select jsonb_agg(jsonb_build_object(
+                'id',x.id,'date_exception_id',x.date_exception_id,
+                'start_local_time',x.start_local_time::text,'end_local_time',x.end_local_time::text
+              ) order by x.start_local_time,x.id) from app_private.exception_working_window x
+                where x.date_exception_id=e.id), '[]'::jsonb)
+            ) order by e.local_date,e.id)
+            from app_private.date_availability_exception e
+            where e.business_id=$1 and e.local_date between $2::date and $3::date), '[]'::jsonb) date_exceptions,
+          coalesce((select jsonb_agg(jsonb_build_object(
+              'start_at',lower(o.occupied_period)::text,'end_at',upper(o.occupied_period)::text
+            ) order by lower(o.occupied_period),o.id)
+            from app_private.schedule_occupancy o
+            where o.business_id=$1 and o.released_at is null
+              and o.occupied_period && tstzrange($4::timestamptz,$5::timestamptz,'[)')), '[]'::jsonb) schedule_occupancies`,
+        [this.scope.businessId, range.startLocalDate, range.endLocalDate, range.startAtUtc, range.endAtUtc],
       );
-      const breaks = await client.query<BreakRow>(
-        `select id,business_id,weekday,start_local_time::text,end_local_time::text
-           from app_private.weekly_break
-          where business_id=$1 order by weekday,start_local_time,id`,
-        [this.scope.businessId],
-      );
-      const exceptions = await client.query<ExceptionRow>(
-        `select id,business_id,local_date::text,mode,private_note,version,created_at,updated_at
-           from app_private.date_availability_exception
-          where business_id=$1 and local_date between $2::date and $3::date
-          order by local_date,id`,
-        [this.scope.businessId, range.startLocalDate, range.endLocalDate],
-      );
-      const exceptionWindows = await client.query<ExceptionWindowRow & { local_date: string }>(
-        `select w.id,w.date_exception_id,w.start_local_time::text,w.end_local_time::text,
-                e.local_date::text
-           from app_private.exception_working_window w
-           join app_private.date_availability_exception e on e.id=w.date_exception_id
-          where e.business_id=$1 and e.local_date between $2::date and $3::date
-          order by e.local_date,w.start_local_time,w.id`,
-        [this.scope.businessId, range.startLocalDate, range.endLocalDate],
-      );
-      const occupancies = await client.query<{ start_at: string; end_at: string }>(
-        `select lower(occupied_period)::text start_at,upper(occupied_period)::text end_at
-           from app_private.schedule_occupancy
-          where business_id=$1 and released_at is null
-            and occupied_period && tstzrange($2::timestamptz,$3::timestamptz,'[)')
-          order by lower(occupied_period),id`,
-        [this.scope.businessId, range.startAtUtc, range.endAtUtc],
-      );
-      const windowsByException = new Map<string, ExceptionWindowRow[]>();
-      for (const row of exceptionWindows.rows) {
-        const current = windowsByException.get(row.date_exception_id) ?? [];
-        current.push(row);
-        windowsByException.set(row.date_exception_id, current);
-      }
+      const aggregate = result.rows[0];
+      if (!aggregate) throw new Error("BOOKING_DATE_CALENDAR_NOT_LOADED");
       return {
-        weeklyWorkingWindows: windows.rows.map(mapWorkingWindow),
-        weeklyBreaks: breaks.rows.map(mapWeeklyBreak),
-        dateExceptions: exceptions.rows.map((row) => mapDateException(
-          row,
-          windowsByException.get(row.id) ?? [],
+        weeklyWorkingWindows: aggregate.weekly_working_windows.map((row) => mapWorkingWindow({
+          ...row, created_at: new Date(row.created_at), updated_at: new Date(row.updated_at),
+        })),
+        weeklyBreaks: aggregate.weekly_breaks.map(mapWeeklyBreak),
+        dateExceptions: aggregate.date_exceptions.map((row) => mapDateException(
+          { ...row, created_at: new Date(row.created_at), updated_at: new Date(row.updated_at) },
+          row.working_windows,
         )),
-        scheduleOccupancies: occupancies.rows.map(mapOccupancy),
+        scheduleOccupancies: aggregate.schedule_occupancies.map(mapOccupancy),
       };
     } finally { client.release(); }
   }
@@ -101,7 +91,7 @@ export class PostgresPublicBookingRepository implements PublicBookingRepository 
     const row = result.rows[0];
     return row ? { tokenRef: row.token_ref, tokenVersion: row.token_version, appointmentVersion: row.appointment_version } : null;
   }
-  async findManagedAppointment(tokenRef: string, tokenVersion: number, appointmentVersion: number): Promise<PublicAppointmentView | null> {
+  async findManagedAppointment(tokenRef: string, tokenVersion: number): Promise<PublicAppointmentView | null> {
     const result = await this.pool.query<ManagedRow>(
       `select a.id as appointment_id, a.status, a.version, a.service_name_snapshot,
               a.service_duration_minutes_snapshot, a.service_price_minor_snapshot,
@@ -114,8 +104,8 @@ export class PostgresPublicBookingRepository implements PublicBookingRepository 
          join app_private.appointment a on a.id = t.appointment_id
         where t.id = $1 and t.token_version = $2 and t.revoked_at is null
           and (t.expires_at is null or t.expires_at > clock_timestamp())
-          and a.version = $3 and a.business_id = $4`,
-      [tokenRef, tokenVersion, appointmentVersion, this.scope.businessId],
+          and a.business_id = $3`,
+      [tokenRef, tokenVersion, this.scope.businessId],
     );
     return result.rows[0] ? managedView(result.rows[0]) : null;
   }
@@ -279,6 +269,33 @@ async function loadProfile(
   serviceId: string,
   locked: boolean,
 ): Promise<BookingProfileFacts> {
+  if (!locked) {
+    const combined = await client.query<CombinedProfileRow>(
+      `select b.timezone,b.public_booking_enabled,b.availability_version,
+              p.minimum_lead_minutes,p.booking_horizon_days,p.slot_step_minutes,
+              p.buffer_minutes,p.configuration_confirmed_at,p.version as policy_version,
+              s.id service_id,s.name service_name,s.description service_description,
+              s.duration_minutes service_duration_minutes,s.price_minor service_price_minor,
+              s.currency_code service_currency_code,s.active service_active,s.version service_version
+         from app_private.business b
+         left join app_private.business_scheduling_policy p on p.business_id=b.id
+         left join app_private.service s on s.business_id=b.id and s.id=$2
+        where b.id=$1`,
+      [businessId, serviceId],
+    );
+    const row = combined.rows[0];
+    if (!row) return { business: null, policy: null, service: null };
+    return mapProfile(row, row.service_id !== null ? {
+      id: row.service_id,
+      name: row.service_name,
+      description: row.service_description,
+      duration_minutes: row.service_duration_minutes,
+      price_minor: row.service_price_minor,
+      currency_code: row.service_currency_code,
+      active: row.service_active,
+      version: row.service_version,
+    } : null);
+  }
   const business = await client.query<FactRow>(
     `select b.timezone,b.public_booking_enabled,b.availability_version,
             p.minimum_lead_minutes,p.booking_horizon_days,p.slot_step_minutes,
@@ -288,7 +305,10 @@ async function loadProfile(
   const fact = business.rows[0];
   if (!fact) return { business: null, policy: null, service: null };
   const service = await client.query<ServiceRow>(`select id,name,description,duration_minutes,price_minor,currency_code,active,version from app_private.service where business_id=$1 and id=$2 ${locked ? "for share" : ""}`, [businessId,serviceId]);
-  const s = service.rows[0];
+  return mapProfile(fact, service.rows[0] ?? null);
+}
+
+function mapProfile(fact: FactRow, s: ServiceRow | null): BookingProfileFacts {
   const policy = fact.minimum_lead_minutes === null || fact.booking_horizon_days === null || fact.slot_step_minutes === null || fact.configuration_confirmed_at === null || fact.policy_version === null ? null : { minimumLeadMinutes:fact.minimum_lead_minutes,bookingHorizonDays:fact.booking_horizon_days,slotStepMinutes:fact.slot_step_minutes,bufferMinutes:fact.buffer_minutes,configurationConfirmedAt:fact.configuration_confirmed_at,version:fact.policy_version };
   return {
     business:{ timezone:fact.timezone,publicBookingEnabled:fact.public_booking_enabled,availabilityVersion:fact.availability_version }, policy,
@@ -309,6 +329,16 @@ type WindowRow={id:string;business_id:string;weekday:number;start_local_time:str
 type BreakRow=Omit<WindowRow,"created_at"|"updated_at">;
 type ExceptionRow={id:string;business_id:string;local_date:string;mode:"CLOSED"|"REPLACE";private_note:string|null;version:number;created_at:Date;updated_at:Date};
 type ExceptionWindowRow={id:string;date_exception_id:string;start_local_time:string;end_local_time:string};
+type CalendarAggregateRow={
+  weekly_working_windows:Array<Omit<WindowRow,"created_at"|"updated_at">&{created_at:string;updated_at:string}>;
+  weekly_breaks:BreakRow[];
+  date_exceptions:Array<Omit<ExceptionRow,"created_at"|"updated_at">&{created_at:string;updated_at:string;working_windows:ExceptionWindowRow[]}>;
+  schedule_occupancies:Array<{start_at:string;end_at:string}>;
+};
+type CombinedProfileRow=FactRow&(
+  {service_id:null;service_name:null;service_description:null;service_duration_minutes:null;service_price_minor:null;service_currency_code:null;service_active:null;service_version:null}
+  |{service_id:string;service_name:string;service_description:string|null;service_duration_minutes:number;service_price_minor:number;service_currency_code:string;service_active:boolean;service_version:number}
+);
 type ReceiptRow={id:string;business_id:string;operation:string;request_fingerprint:Buffer;fingerprint_version:string;appointment_id:string|null;response_status:number;response_envelope:Buffer|null;envelope_nonce:Buffer|null;envelope_auth_tag:Buffer|null;envelope_key_version:string|null;envelope_expires_at:Date|null};
 type ManagedRow={appointment_id:string;status:PublicAppointmentView["status"];version:number;service_name_snapshot:string;service_duration_minutes_snapshot:number;service_price_minor_snapshot:number;currency_code_snapshot:string;customer_name_snapshot:string;customer_whatsapp_snapshot:string;scheduled_start_at:Date;scheduled_end_at:Date;timezone_snapshot:string;local_date_snapshot:string;local_time_snapshot:string;utc_offset_minutes_snapshot:number};
 function managedView(r:ManagedRow):PublicAppointmentView{return{appointmentId:r.appointment_id,status:r.status,version:r.version,serviceName:r.service_name_snapshot,durationMinutes:r.service_duration_minutes_snapshot,priceMinor:r.service_price_minor_snapshot,currencyCode:r.currency_code_snapshot,customerName:r.customer_name_snapshot,customerWhatsapp:r.customer_whatsapp_snapshot,scheduledStartAt:r.scheduled_start_at.toISOString(),scheduledEndAt:r.scheduled_end_at.toISOString(),timezone:r.timezone_snapshot,localDate:r.local_date_snapshot,localTime:r.local_time_snapshot.slice(0,5),utcOffsetMinutes:r.utc_offset_minutes_snapshot};}

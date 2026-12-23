@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getBlockedPeriods } from "@/application/availability/blocked-period-use-cases";
 import { toBlockedPeriodListView } from "@/application/availability/blocked-period-view";
-import { AdminNavigation } from "@/components/admin/admin-navigation";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { BlockedPeriodManager } from "@/components/admin/blocked-period-manager";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { createAdminAvailabilityContext } from "@/infrastructure/composition/availability-context";
@@ -43,18 +43,12 @@ export default async function AdminBlockedPeriodsPage() {
   if (!pageData) throw new Error("Admin blocked periods were not resolved.");
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
-      <header className="border-b border-[var(--border)] pb-6">
-        <div className="flex items-start justify-between gap-5">
-          <div>
-            <p className="text-sm font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">{pageData.businessName ?? "Área administrativa"}</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Bloqueios</h1>
-            <p className="mt-3 leading-7 text-[var(--muted)]">Indisponibilize um intervalo concreto sem alterar a semana padrão.</p>
-          </div>
-          <LogoutButton />
-        </div>
-        <AdminNavigation active="menu" />
-      </header>
+    <main className="mx-auto min-h-screen max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10 md:pb-10">
+      <AdminPageHeader
+        businessName={pageData.businessName}
+        title="Bloqueios"
+        description="Reserve indisponibilidades pontuais sem alterar sua rotina."
+      />
       <BlockedPeriodManager initialBlockedPeriods={pageData.blockedPeriods} />
     </main>
   );
